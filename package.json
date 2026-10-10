@@ -1,0 +1,9 @@
+{
+  "name": "dcf-tool",
+  "version": "0.1.0",
+  "description": "A discounted cash flow (DCF) valuation tool, built in stages.",
+  "private": true,
+  "scripts": {
+    "test": "node --test"
+  }
+}

@@ -1,0 +1,6 @@
+# Packages installed by "npm install". They can always be re-downloaded,
+# so they don't belong in version control.
+node_modules/
+
+# Folder-view settings macOS creates automatically.
+.DS_Store
