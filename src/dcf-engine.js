@@ -115,7 +115,8 @@
 
   // Runs the full valuation.
   // If any check fails:   { ok: false, errors: [...messages] } and no numbers.
-  // If everything passes: { ok: true, freeCashFlows, presentValues, ... }
+  // If everything passes: { ok: true, revenues, freeCashFlows, discountFactors,
+  //                          presentValues, ... }
   function calculateDcf(inputs) {
     const errors = validateInputs(inputs);
     if (errors.length > 0) {
@@ -126,11 +127,19 @@
     const terminalGrowthRate = inputs.terminalGrowthRate;
 
     // Grow revenue year by year, then take the margin to get free cash flow.
+    const revenues = [];
     const freeCashFlows = [];
     let revenue = inputs.currentRevenue;
     for (let i = 0; i < FORECAST_YEARS; i++) {
       revenue = revenue * (1 + inputs.revenueGrowthRates[i]);
+      revenues.push(revenue);
       freeCashFlows.push(revenue * inputs.fcfMargin);
+    }
+
+    // What 1 received at the end of each year is worth today.
+    const discountFactors = [];
+    for (let year = 1; year <= FORECAST_YEARS; year++) {
+      discountFactors.push(discount(1, discountRate, year));
     }
 
     const presentValues = freeCashFlows.map(function (cashFlow, index) {
@@ -153,7 +162,9 @@
 
     return {
       ok: true,
+      revenues: revenues,
       freeCashFlows: freeCashFlows,
+      discountFactors: discountFactors,
       presentValues: presentValues,
       terminalValue: terminalValue,
       presentValueOfTerminalValue: presentValueOfTerminalValue,

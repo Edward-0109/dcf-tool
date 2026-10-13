@@ -167,3 +167,22 @@ test("7. The engine works when loaded like a plain <script> tag (no require)", (
   assert.equal(roundTo2(fakeWindow.DcfEngine.presentValue([100, 110], 0.1)), 181.82);
   assert.equal(fakeWindow.DcfEngine.calculateDcf(validInputs()).ok, true);
 });
+
+test("8. Revenue grows by each year's rate, and free cash flow is revenue × margin", () => {
+  // 1,000 grown by 10%, 8%, 6%, 5%, 4% in turn; margin 15%.
+  const result = DcfEngine.calculateDcf(validInputs());
+  assert.deepEqual(result.revenues.map(roundTo2), [1100, 1188, 1259.28, 1322.24, 1375.13]);
+  result.revenues.forEach((revenue, i) => {
+    assert.ok(Math.abs(result.freeCashFlows[i] - revenue * 0.15) < 1e-9);
+  });
+});
+
+test("9. Discount factors are 1 ÷ (1 + rate)^year, and cash flow × factor = present value", () => {
+  // At 10%: 1/1.1, 1/1.21, 1/1.331, 1/1.4641, 1/1.61051, to 4 decimal places.
+  const result = DcfEngine.calculateDcf(validInputs({ discountRate: 0.1 }));
+  const toFourPlaces = (value) => Math.round(value * 10000) / 10000;
+  assert.deepEqual(result.discountFactors.map(toFourPlaces), [0.9091, 0.8264, 0.7513, 0.683, 0.6209]);
+  result.discountFactors.forEach((factor, i) => {
+    assert.ok(Math.abs(result.freeCashFlows[i] * factor - result.presentValues[i]) < 1e-9);
+  });
+});
