@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DCF Valuation</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230e2440'/%3E%3Cpath d='M8 22l5-6 4 3 7-9' fill='none' stroke='%23fff' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="src/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-title">
+        <h1>DCF Valuation</h1>
+        <span class="topbar-sub">Discounted cash flow model</span>
+      </div>
+      <span class="topbar-units">£ millions unless stated</span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- Left: the inputs. The values below are the example company. -->
+    <section class="panel" aria-labelledby="company-name">
+      <div class="panel-head">
+        <p class="eyebrow">Assumptions</p>
+        <h2 class="panel-title" id="company-name">Example Industrials plc</h2>
+        <p class="panel-note">Illustrative figures. Replace them with your own.</p>
+      </div>
+
+      <form id="dcf-form" novalidate autocomplete="off">
+        <div class="group">
+          <h3 class="group-title">Revenue</h3>
+
+          <div class="field">
+            <label for="current-revenue">Current revenue</label>
+            <div class="input-wrap">
+              <input id="current-revenue" name="currentRevenue" type="text" inputmode="decimal" spellcheck="false" value="1,250.0">
+              <span class="unit">£m</span>
+            </div>
+          </div>
+
+          <fieldset class="field">
+            <legend>Revenue growth <span class="legend-unit">% per year</span></legend>
+            <div class="growth-grid">
+              <div class="growth-cell">
+                <label for="growth-1">Year 1</label>
+                <input id="growth-1" name="growth1" type="text" inputmode="decimal" spellcheck="false" value="8.0">
+              </div>
+              <div class="growth-cell">
+                <label for="growth-2">Year 2</label>
+                <input id="growth-2" name="growth2" type="text" inputmode="decimal" spellcheck="false" value="7.0">
+              </div>
+              <div class="growth-cell">
+                <label for="growth-3">Year 3</label>
+                <input id="growth-3" name="growth3" type="text" inputmode="decimal" spellcheck="false" value="6.0">
+              </div>
+              <div class="growth-cell">
+                <label for="growth-4">Year 4</label>
+                <input id="growth-4" name="growth4" type="text" inputmode="decimal" spellcheck="false" value="5.0">
+              </div>
+              <div class="growth-cell">
+                <label for="growth-5">Year 5</label>
+                <input id="growth-5" name="growth5" type="text" inputmode="decimal" spellcheck="false" value="4.0">
+              </div>
+            </div>
+          </fieldset>
+        </div>
+
+        <div class="group">
+          <h3 class="group-title">Cash flow and discounting</h3>
+
+          <div class="field">
+            <label for="fcf-margin">Free cash flow margin</label>
+            <div class="input-wrap">
+              <input id="fcf-margin" name="fcfMargin" type="text" inputmode="decimal" spellcheck="false" value="12.0">
+              <span class="unit">%</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="discount-rate">Discount rate (WACC)</label>
+            <div class="input-wrap">
+              <input id="discount-rate" name="discountRate" type="text" inputmode="decimal" spellcheck="false" value="9.0">
+              <span class="unit">%</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="terminal-growth">Terminal growth rate</label>
+            <div class="input-wrap">
+              <input id="terminal-growth" name="terminalGrowthRate" type="text" inputmode="decimal" spellcheck="false" value="2.0">
+              <span class="unit">%</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="group">
+          <h3 class="group-title">Capital structure</h3>
+
+          <div class="field">
+            <label for="net-debt">Net debt</label>
+            <div class="input-wrap">
+              <input id="net-debt" name="netDebt" type="text" inputmode="decimal" spellcheck="false" value="350.0" aria-describedby="net-debt-hint">
+              <span class="unit">£m</span>
+            </div>
+            <p class="hint" id="net-debt-hint">Debt minus cash. Use a negative number for net cash.</p>
+          </div>
+
+          <div class="field">
+            <label for="shares-outstanding">Shares outstanding</label>
+            <div class="input-wrap">
+              <input id="shares-outstanding" name="sharesOutstanding" type="text" inputmode="decimal" spellcheck="false" value="120.0">
+              <span class="unit">m</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button type="submit" class="btn btn-primary">Calculate valuation</button>
+          <button type="button" class="btn btn-secondary" id="reset-example">Reset to example</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Right: the output. app.js fills this in, or shows the engine's messages. -->
+    <section class="panel results" id="results" aria-labelledby="results-title">
+      <div class="panel-head">
+        <p class="eyebrow">Output</p>
+        <h2 class="panel-title" id="results-title">Valuation summary</h2>
+      </div>
+
+      <p class="visually-hidden" id="status" aria-live="polite"></p>
+
+      <p class="stale-notice" id="stale-notice" hidden>
+        Assumptions have changed. Press <strong>Calculate valuation</strong> to update these figures.
+      </p>
+
+      <div class="error-box" id="errors" role="alert" hidden>
+        <h3>The valuation can't be calculated</h3>
+        <ul id="error-list"></ul>
+      </div>
+
+      <div id="results-body" hidden>
+        <div class="kpis">
+          <div class="kpi kpi-main">
+            <span class="kpi-label">Value per share</span>
+            <span class="kpi-value" id="kpi-per-share"></span>
+          </div>
+          <div class="kpi">
+            <span class="kpi-label">Equity value <span class="unit-inline">£m</span></span>
+            <span class="kpi-value" id="kpi-equity"></span>
+          </div>
+          <div class="kpi">
+            <span class="kpi-label">Enterprise value <span class="unit-inline">£m</span></span>
+            <span class="kpi-value" id="kpi-ev"></span>
+          </div>
+        </div>
+
+        <div class="section">
+          <h3 class="table-title">Discounted cash flows <span class="unit-inline">£m</span></h3>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th scope="col"><span class="visually-hidden">Measure</span></th>
+                  <th scope="col">Year 1</th>
+                  <th scope="col">Year 2</th>
+                  <th scope="col">Year 3</th>
+                  <th scope="col">Year 4</th>
+                  <th scope="col">Year 5</th>
+                  <th scope="col" class="col-terminal">Terminal value</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr id="row-fcf">
+                  <th scope="row">Free cash flow</th>
+                  <td></td><td></td><td></td><td></td><td></td>
+                  <td class="col-terminal"></td>
+                </tr>
+                <tr id="row-pv">
+                  <th scope="row">Present value</th>
+                  <td></td><td></td><td></td><td></td><td></td>
+                  <td class="col-terminal"></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="section">
+          <h3 class="table-title">Enterprise to equity value <span class="unit-inline">£m</span></h3>
+          <table class="data-table bridge">
+            <tbody>
+              <tr>
+                <th scope="row">Present value of years 1–5</th>
+                <td id="bridge-pv-forecast"></td>
+              </tr>
+              <tr>
+                <th scope="row">Present value of terminal value</th>
+                <td id="bridge-pv-terminal"></td>
+              </tr>
+              <tr class="subtotal">
+                <th scope="row">Enterprise value</th>
+                <td id="bridge-ev"></td>
+              </tr>
+              <tr>
+                <th scope="row" id="bridge-net-debt-label">Less: net debt</th>
+                <td id="bridge-net-debt"></td>
+              </tr>
+              <tr class="subtotal">
+                <th scope="row">Equity value</th>
+                <td id="bridge-equity"></td>
+              </tr>
+              <tr>
+                <th scope="row">Shares outstanding (m)</th>
+                <td id="bridge-shares"></td>
+              </tr>
+              <tr class="total">
+                <th scope="row">Value per share (£)</th>
+                <td id="bridge-per-share"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <ul class="notes">
+          <li>Cash flows are discounted from the end of each year. Terminal value uses the growing-perpetuity method on year 5 free cash flow.</li>
+          <li>Calculations use full precision. Figures are rounded to 2 decimal places for display, and negative values are shown in brackets.</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <!-- Order matters: the engine and conversions must load before app.js uses them. -->
+  <script src="src/dcf-engine.js"></script>
+  <script src="src/conversions.js"></script>
+  <script src="src/app.js"></script>
+</body>
+</html>

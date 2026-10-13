@@ -1,0 +1,548 @@
+/* DCF Valuation: page styles.
+   Colours are defined once here and reused everywhere below. */
+
+:root {
+  --bg: #f3f4f6;
+  --surface: #ffffff;
+  --surface-muted: #f7f8fa;
+  --border: #dde1e7;
+  --border-strong: #c3cad4;
+  --text: #17202c;
+  --text-muted: #5b6676;
+  --text-faint: #8a94a3;
+  --navy: #0e2440;
+  --navy-muted: #a9b8cc;
+  --accent: #1d4f91;
+  --accent-hover: #163f75;
+  --focus: #2f6fd1;
+  --focus-ring: rgba(47, 111, 209, 0.2);
+  /* Blue text marks numbers someone typed in: a spreadsheet convention in finance. */
+  --input-text: #0a44a8;
+  --danger: #9b1c1c;
+  --danger-bg: #fdf3f2;
+  --danger-border: #efc7c2;
+  --notice: #6b4c00;
+  --notice-bg: #fff8e5;
+  --notice-border: #ecd697;
+  --radius: 6px;
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.45;
+  /* Every digit the same width, so columns of numbers line up. */
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---------- Top bar ---------- */
+
+.topbar {
+  background: var(--navy);
+  color: #fff;
+}
+
+.topbar-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 14px 24px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.topbar-title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.topbar h1 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.topbar-sub,
+.topbar-units {
+  color: var(--navy-muted);
+  font-size: 12px;
+}
+
+/* ---------- Layout ---------- */
+
+.layout {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px;
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px;
+    gap: 16px;
+  }
+}
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.panel-head {
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.eyebrow {
+  margin: 0 0 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.panel-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.panel-note {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* ---------- Form ---------- */
+
+form {
+  padding: 0 20px 20px;
+}
+
+.group {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.group-title {
+  margin: 0 0 10px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.field {
+  margin: 0 0 12px;
+}
+
+.field:last-child {
+  margin-bottom: 0;
+}
+
+fieldset {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+label,
+legend {
+  display: block;
+  padding: 0;
+  margin-bottom: 4px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.legend-unit {
+  color: var(--text-faint);
+  margin-left: 4px;
+}
+
+input {
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  color: var(--input-text);
+}
+
+.input-wrap {
+  display: flex;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.input-wrap:focus-within {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.input-wrap input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  padding: 7px 10px;
+  text-align: right;
+  background: transparent;
+}
+
+.unit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  padding: 0 10px;
+  background: var(--surface-muted);
+  border-left: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.growth-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.growth-cell label {
+  text-align: center;
+  font-size: 11px;
+  color: var(--text-faint);
+  margin-bottom: 3px;
+}
+
+.growth-cell input {
+  width: 100%;
+  padding: 7px 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  text-align: right;
+}
+
+.growth-cell input:focus {
+  outline: 0;
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.hint {
+  margin: 4px 0 0;
+  font-size: 11px;
+  color: var(--text-faint);
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  padding-top: 16px;
+}
+
+.btn {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 9px 14px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.btn-primary {
+  flex: 1;
+  background: var(--accent);
+  color: #fff;
+}
+
+.btn-primary:hover {
+  background: var(--accent-hover);
+}
+
+.btn-secondary {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+
+.btn-secondary:hover {
+  background: var(--surface-muted);
+}
+
+/* ---------- Results ---------- */
+
+#results-body {
+  transition: opacity 0.15s ease;
+}
+
+.results.is-stale #results-body {
+  opacity: 0.4;
+}
+
+.stale-notice {
+  margin: 16px 20px 0;
+  padding: 9px 12px;
+  background: var(--notice-bg);
+  border: 1px solid var(--notice-border);
+  border-radius: 4px;
+  color: var(--notice);
+  font-size: 12px;
+}
+
+.error-box {
+  margin: 16px 20px 20px;
+  padding: 14px 16px;
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+  border-left: 4px solid var(--danger);
+  border-radius: 4px;
+}
+
+.error-box h3 {
+  margin: 0 0 6px;
+  font-size: 14px;
+  color: var(--danger);
+}
+
+.error-box ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.error-box li + li {
+  margin-top: 6px;
+}
+
+.kpis {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1fr;
+  border-bottom: 1px solid var(--border);
+}
+
+.kpi {
+  padding: 18px 20px;
+  border-left: 1px solid var(--border);
+}
+
+.kpi:first-child {
+  border-left: 0;
+}
+
+.kpi-label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.kpi-value {
+  display: block;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.kpi-main .kpi-value {
+  font-size: 30px;
+  color: var(--navy);
+}
+
+/* On phones: value per share across the top, the other two side by side below. */
+@media (max-width: 560px) {
+  .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .kpi {
+    padding: 14px 20px;
+  }
+
+  .kpi-main {
+    grid-column: 1 / -1;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .kpi:nth-child(2) {
+    border-left: 0;
+  }
+
+  .kpi-value {
+    font-size: 20px;
+  }
+}
+
+.section {
+  padding: 20px 20px 0;
+}
+
+.table-title {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.unit-inline {
+  margin-left: 4px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+/* A faint line after the pinned labels, like a spreadsheet's frozen column. */
+.table-scroll .data-table tr > :first-child {
+  box-shadow: inset -1px 0 0 var(--border);
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.data-table th,
+.data-table td {
+  padding: 7px 10px;
+  white-space: nowrap;
+}
+
+/* Row labels sit flush with the table titles above them, and stay in view
+   when a narrow screen scrolls the table sideways. */
+.data-table tr > :first-child {
+  padding-left: 0;
+  position: sticky;
+  left: 0;
+  background: var(--surface);
+}
+
+.data-table thead th {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-align: right;
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.data-table tbody th {
+  text-align: left;
+  font-weight: 400;
+}
+
+.data-table td {
+  text-align: right;
+}
+
+.data-table tbody tr + tr > * {
+  border-top: 1px solid var(--border);
+}
+
+.col-terminal {
+  background: var(--surface-muted);
+  border-left: 1px solid var(--border);
+}
+
+.bridge {
+  max-width: 520px;
+}
+
+.data-table.bridge tr.subtotal > * {
+  font-weight: 600;
+  border-top: 1px solid var(--text);
+}
+
+/* A single line above and a double line below the final answer, as in a set of accounts. */
+.data-table.bridge tr.total > * {
+  font-weight: 700;
+  border-top: 1px solid var(--text);
+  border-bottom: 3px double var(--text);
+}
+
+.notes {
+  margin: 20px 20px 20px;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--border);
+  list-style: none;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.notes li + li {
+  margin-top: 4px;
+}
+
+/* ---------- Printing ---------- */
+
+@media print {
+  body {
+    background: #fff;
+  }
+
+  .topbar {
+    background: none;
+    color: #000;
+    border-bottom: 2px solid #000;
+  }
+
+  .topbar-sub,
+  .topbar-units {
+    color: #444;
+  }
+
+  .layout {
+    display: block;
+    padding: 0;
+  }
+
+  .panel {
+    border: 0;
+    margin-top: 16px;
+    break-inside: avoid;
+  }
+
+  .actions,
+  .stale-notice {
+    display: none !important;
+  }
+}
