@@ -3,24 +3,37 @@
 // Kept apart from the page code (app.js) so they can be tested without a browser.
 // They work in two directions:
 //   - Form text -> numbers the engine expects. Percentages become decimals: "8" -> 0.08.
-//   - Engine numbers -> text for display, rounded to 2 decimal places as agreed in stage 1.
+//   - Engine numbers -> text for display: currency symbol, thousands separators,
+//     and a set number of decimal places.
 //
 // Loads the same way as the engine: require() in Node, a <script> tag in a page.
 
 (function () {
   "use strict";
 
-  const TWO_DECIMALS = new Intl.NumberFormat("en-GB", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
+  // One number formatter per number of decimal places, made the first time it's needed.
+  const formatters = {};
+  function numberFormatter(decimals) {
+    if (!formatters[decimals]) {
+      formatters[decimals] = new Intl.NumberFormat("en-GB", {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals,
+      });
+    }
+    return formatters[decimals];
+  }
 
-  // Turns what someone typed into a number. Commas, spaces, "£" and "%" are
-  // ignored, so "1,250.5", "£1,250.5" and "8%" all work. Anything else,
+  // True when formatted digits are all zeros, e.g. "0.00" or "0".
+  function isZero(digits) {
+    return /^[0.,]+$/.test(digits);
+  }
+
+  // Turns what someone typed into a number. Commas, spaces, currency symbols
+  // and "%" are ignored, so "1,250.5", "$1,250.5" and "8%" all work. Anything else,
   // including an empty box, becomes NaN (not a number), which the engine
   // then reports in plain English, e.g. "Current revenue must be a number."
   function parseNumber(text) {
-    const cleaned = String(text).replace(/[,\s£%]/g, "");
+    const cleaned = String(text).replace(/[,\s$£€%]/g, "");
     if (cleaned === "") {
       return NaN;
     }
@@ -46,18 +59,35 @@
     };
   }
 
-  // 2335.722 -> "2,335.72"    -200 -> "(200.00)"
+  // An amount with thousands separators, 2 decimal places unless told otherwise.
+  //   formatAmount(2335.722)          -> "2,335.72"
+  //   formatAmount(2335.722, "$", 0)  -> "$2,336"
+  //   formatAmount(-350, "$", 0)      -> "($350)"
   // Negative numbers go in brackets, the usual finance convention. A tiny
-  // negative that rounds to 0.00 is shown as plain 0.00, not (0.00).
-  function formatAmount(value, prefix) {
-    const digits = TWO_DECIMALS.format(Math.abs(value));
-    const text = (prefix || "") + digits;
-    return value < 0 && digits !== "0.00" ? "(" + text + ")" : text;
+  // negative that rounds to zero is shown as plain zero, not (0.00).
+  function formatAmount(value, symbol, decimals) {
+    const places = decimals === undefined ? 2 : decimals;
+    const digits = numberFormatter(places).format(Math.abs(value));
+    const text = (symbol || "") + digits;
+    return value < 0 && !isZero(digits) ? "(" + text + ")" : text;
   }
 
-  // 42.714 -> "£42.71"
-  function formatPerShare(value) {
-    return formatAmount(value, "£");
+  // A per-share value: always 2 decimal places, currency symbol in front.
+  //   formatPerShare(42.714, "$") -> "$42.71"
+  // With no symbol given it uses £, which is what it showed before the
+  // currency choice existed (and what the existing tests check).
+  function formatPerShare(value, symbol) {
+    return formatAmount(value, symbol === undefined ? "£" : symbol, 2);
+  }
+
+  // A rate as a percentage, 1 decimal place unless told otherwise.
+  //   formatPercent(0.09) -> "9.0%"     formatPercent(0.734, 0) -> "73%"
+  // Negatives get a minus sign, not brackets: a negative growth rate is a
+  // normal input, not a deduction.
+  function formatPercent(rate, decimals) {
+    const places = decimals === undefined ? 1 : decimals;
+    const digits = numberFormatter(places).format(Math.abs(rate * 100));
+    return (rate < 0 && !isZero(digits) ? "−" : "") + digits + "%";
   }
 
   const DcfConversions = {
@@ -66,6 +96,7 @@
     toEngineInputs: toEngineInputs,
     formatAmount: formatAmount,
     formatPerShare: formatPerShare,
+    formatPercent: formatPercent,
   };
 
   if (typeof module !== "undefined" && module.exports) {

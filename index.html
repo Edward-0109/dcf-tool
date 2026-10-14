@@ -4,38 +4,44 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>DCF Valuation</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230e2440'/%3E%3Cpath d='M8 22l5-6 4 3 7-9' fill='none' stroke='%23fff' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231d4f91'/%3E%3Cpath d='M8 22l5-6 4 3 7-9' fill='none' stroke='%23fff' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="src/styles.css">
 </head>
 <body>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <div class="topbar-title">
-        <h1>DCF Valuation</h1>
-        <span class="topbar-sub">Discounted cash flow model</span>
-      </div>
-      <span class="topbar-units">£ millions unless stated</span>
+  <header class="page-header">
+    <div class="page-header-inner">
+      <h1>DCF Valuation</h1>
+      <p>Discounted cash flow model · figures in millions, except per-share values</p>
     </div>
   </header>
 
   <main class="layout">
-    <!-- Left: the inputs. The values below are the example company. -->
-    <section class="panel" aria-labelledby="company-name">
+    <!-- Left on desktop, top on a phone: the inputs. The values below are the example company. -->
+    <section class="panel" aria-labelledby="inputs-title">
       <div class="panel-head">
-        <p class="eyebrow">Assumptions</p>
-        <h2 class="panel-title" id="company-name">Example Industrials plc</h2>
-        <p class="panel-note">Illustrative figures. Replace them with your own.</p>
+        <h2 class="panel-title" id="inputs-title">Assumptions</h2>
+        <p class="panel-note">Example Industrials plc: illustrative figures. Replace them with your own.</p>
       </div>
 
       <form id="dcf-form" novalidate autocomplete="off">
+        <div class="field currency-field">
+          <label for="currency">Currency</label>
+          <select id="currency" name="currency" aria-describedby="currency-note">
+            <option value="$" selected>$ US dollar</option>
+            <option value="£">£ Pound sterling</option>
+            <option value="€">€ Euro</option>
+          </select>
+          <p class="hint" id="currency-note">Enter all figures in the same currency. This changes the symbol shown; it doesn't convert anything.</p>
+        </div>
+
         <div class="group">
-          <h3 class="group-title">Revenue</h3>
+          <h3 class="group-title">Revenue and growth</h3>
 
           <div class="field">
             <label for="current-revenue">Current revenue</label>
             <div class="input-wrap">
               <input id="current-revenue" name="currentRevenue" type="text" inputmode="decimal" spellcheck="false" value="1,250.0">
-              <span class="unit">£m</span>
+              <span class="unit" data-money-unit>$m</span>
             </div>
           </div>
 
@@ -67,7 +73,7 @@
         </div>
 
         <div class="group">
-          <h3 class="group-title">Cash flow and discounting</h3>
+          <h3 class="group-title">Margins and rates</h3>
 
           <div class="field">
             <label for="fcf-margin">Free cash flow margin</label>
@@ -101,7 +107,7 @@
             <label for="net-debt">Net debt</label>
             <div class="input-wrap">
               <input id="net-debt" name="netDebt" type="text" inputmode="decimal" spellcheck="false" value="350.0" aria-describedby="net-debt-hint">
-              <span class="unit">£m</span>
+              <span class="unit" data-money-unit>$m</span>
             </div>
             <p class="hint" id="net-debt-hint">Debt minus cash. Use a negative number for net cash.</p>
           </div>
@@ -122,110 +128,128 @@
       </form>
     </section>
 
-    <!-- Right: the output. app.js fills this in, or shows the engine's messages. -->
+    <!-- Right on desktop, below on a phone: the output. app.js fills it in, or shows the engine's messages. -->
     <section class="panel results" id="results" aria-labelledby="results-title">
       <div class="panel-head">
-        <p class="eyebrow">Output</p>
-        <h2 class="panel-title" id="results-title">Valuation summary</h2>
+        <h2 class="panel-title" id="results-title">Valuation</h2>
       </div>
 
       <p class="visually-hidden" id="status" aria-live="polite"></p>
-
-      <p class="stale-notice" id="stale-notice" hidden>
-        Assumptions have changed. Press <strong>Calculate valuation</strong> to update these figures.
-      </p>
 
       <div class="error-box" id="errors" role="alert" hidden>
         <h3>The valuation can't be calculated</h3>
         <ul id="error-list"></ul>
       </div>
 
+      <p class="stale-notice" id="stale-notice" hidden>
+        Assumptions have changed. Press <strong>Calculate valuation</strong> to update these figures.
+      </p>
+
       <div id="results-body" hidden>
-        <div class="kpis">
-          <div class="kpi kpi-main">
-            <span class="kpi-label">Value per share</span>
-            <span class="kpi-value" id="kpi-per-share"></span>
-          </div>
-          <div class="kpi">
-            <span class="kpi-label">Equity value <span class="unit-inline">£m</span></span>
-            <span class="kpi-value" id="kpi-equity"></span>
-          </div>
-          <div class="kpi">
-            <span class="kpi-label">Enterprise value <span class="unit-inline">£m</span></span>
-            <span class="kpi-value" id="kpi-ev"></span>
-          </div>
+        <div class="headline">
+          <p class="headline-label">Value per share</p>
+          <p class="headline-value" id="headline-value"></p>
+          <p class="headline-context" id="headline-context"></p>
         </div>
 
-        <div class="section">
-          <h3 class="table-title">Discounted cash flows <span class="unit-inline">£m</span></h3>
-          <div class="table-scroll">
-            <table class="data-table">
+        <section class="result-section" aria-labelledby="forecast-title">
+          <h3 class="section-title" id="forecast-title">Five-year forecast <span class="section-unit">in millions</span></h3>
+          <div class="table-wrap">
+            <table class="data-table forecast-table">
               <thead>
                 <tr>
-                  <th scope="col"><span class="visually-hidden">Measure</span></th>
-                  <th scope="col">Year 1</th>
-                  <th scope="col">Year 2</th>
-                  <th scope="col">Year 3</th>
-                  <th scope="col">Year 4</th>
-                  <th scope="col">Year 5</th>
-                  <th scope="col" class="col-terminal">Terminal value</th>
+                  <th scope="col">Year</th>
+                  <th scope="col">Revenue</th>
+                  <th scope="col">Free cash flow</th>
+                  <th scope="col">Discount factor</th>
+                  <th scope="col">Present value</th>
                 </tr>
               </thead>
-              <tbody>
-                <tr id="row-fcf">
-                  <th scope="row">Free cash flow</th>
-                  <td></td><td></td><td></td><td></td><td></td>
-                  <td class="col-terminal"></td>
-                </tr>
-                <tr id="row-pv">
-                  <th scope="row">Present value</th>
-                  <td></td><td></td><td></td><td></td><td></td>
-                  <td class="col-terminal"></td>
-                </tr>
+              <tbody id="forecast-rows">
+                <tr><th scope="row">1</th><td></td><td></td><td></td><td></td></tr>
+                <tr><th scope="row">2</th><td></td><td></td><td></td><td></td></tr>
+                <tr><th scope="row">3</th><td></td><td></td><td></td><td></td></tr>
+                <tr><th scope="row">4</th><td></td><td></td><td></td><td></td></tr>
+                <tr><th scope="row">5</th><td></td><td></td><td></td><td></td></tr>
               </tbody>
             </table>
           </div>
-        </div>
+        </section>
 
-        <div class="section">
-          <h3 class="table-title">Enterprise to equity value <span class="unit-inline">£m</span></h3>
-          <table class="data-table bridge">
+        <section class="result-section" aria-labelledby="value-title">
+          <h3 class="section-title" id="value-title">From cash flows to value per share <span class="section-unit">in millions, except per share</span></h3>
+          <table class="data-table value-table">
             <tbody>
               <tr>
                 <th scope="row">Present value of years 1–5</th>
-                <td id="bridge-pv-forecast"></td>
+                <td id="value-pv-forecast"></td>
+              </tr>
+              <tr class="memo">
+                <th scope="row">Terminal value at end of year 5</th>
+                <td id="value-terminal"></td>
               </tr>
               <tr>
                 <th scope="row">Present value of terminal value</th>
-                <td id="bridge-pv-terminal"></td>
+                <td id="value-pv-terminal"></td>
               </tr>
               <tr class="subtotal">
                 <th scope="row">Enterprise value</th>
-                <td id="bridge-ev"></td>
+                <td id="value-ev"></td>
               </tr>
               <tr>
-                <th scope="row" id="bridge-net-debt-label">Less: net debt</th>
-                <td id="bridge-net-debt"></td>
+                <th scope="row" id="value-net-debt-label">Less: net debt</th>
+                <td id="value-net-debt"></td>
               </tr>
               <tr class="subtotal">
                 <th scope="row">Equity value</th>
-                <td id="bridge-equity"></td>
+                <td id="value-equity"></td>
               </tr>
               <tr>
-                <th scope="row">Shares outstanding (m)</th>
-                <td id="bridge-shares"></td>
+                <th scope="row">Shares outstanding</th>
+                <td id="value-shares"></td>
               </tr>
               <tr class="total">
-                <th scope="row">Value per share (£)</th>
-                <td id="bridge-per-share"></td>
+                <th scope="row">Value per share</th>
+                <td id="value-per-share"></td>
               </tr>
             </tbody>
           </table>
-        </div>
+        </section>
+
+        <section class="result-section" aria-labelledby="cash-flow-chart-title">
+          <h3 class="section-title" id="cash-flow-chart-title">Free cash flow and its present value <span class="section-unit">in millions</span></h3>
+          <ul class="legend">
+            <li><span class="swatch swatch-light"></span>Free cash flow</li>
+            <li><span class="swatch swatch-accent"></span>Present value</li>
+          </ul>
+          <!-- app.js draws the bars into this empty SVG. -->
+          <div class="chart" id="cash-flow-chart">
+            <svg id="cash-flow-svg" role="img" aria-label="Column chart of free cash flow and its present value for years 1 to 5. The forecast table above lists the exact figures."></svg>
+            <div class="chart-tooltip" id="cash-flow-tooltip" hidden></div>
+          </div>
+        </section>
+
+        <section class="result-section" aria-labelledby="split-title">
+          <h3 class="section-title" id="split-title">What enterprise value is made of</h3>
+          <div id="split-chart">
+            <p class="split-summary" id="split-summary"></p>
+            <div class="split-bar" id="split-bar" role="img">
+              <div class="split-segment swatch-light" id="split-forecast"></div>
+              <div class="split-segment split-terminal swatch-accent" id="split-terminal"></div>
+            </div>
+            <ul class="legend split-legend">
+              <li><span class="swatch swatch-light"></span>Present value of years 1–5 <strong id="split-forecast-figure"></strong></li>
+              <li><span class="swatch swatch-accent"></span>Present value of terminal value <strong id="split-terminal-figure"></strong></li>
+            </ul>
+          </div>
+          <p class="split-unavailable" id="split-unavailable" hidden>
+            This split can't be drawn because part of the value is negative. The table above shows both parts.
+          </p>
+        </section>
 
         <ul class="notes">
           <li>Cash flows are discounted from the end of each year. Terminal value uses the growing-perpetuity method on year 5 free cash flow.</li>
-          <li>Calculations use full precision. Figures are rounded to 2 decimal places for display, and negative values are shown in brackets.</li>
+          <li>Calculations use full precision. Displayed figures are rounded, so totals may not add due to rounding. Negative values are shown in brackets.</li>
         </ul>
       </div>
     </section>
