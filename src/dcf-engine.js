@@ -16,6 +16,11 @@
 
   const FORECAST_YEARS = 5;
 
+  // Sensitivity table settings. Edit these to change the table's default shape.
+  const DEFAULT_DISCOUNT_RATE_STEP = 0.01;    // 1 percentage point between rows
+  const DEFAULT_TERMINAL_GROWTH_STEP = 0.005; // 0.5 percentage point between columns
+  const UNRELIABLE_GAP = 0.01;                // discount rate less than 1 point above terminal growth: "unreliable"
+
   // Every input that should be a single number, with a plain-English name
   // to use in error messages.
   const NUMBER_INPUTS = [
@@ -174,10 +179,73 @@
     };
   }
 
+  // Rounds to 10 decimal places. Used only for the sensitivity table's rates
+  // and gaps, to clear away tiny computer rounding errors: for example,
+  // 0.03 - 0.01 comes out as 0.019999999999999997 rather than 0.02.
+  function roundTo10Places(value) {
+    return Math.round(value * 1e10) / 1e10;
+  }
+
+  // Value per share for 25 combinations of discount rate and terminal growth.
+  // Discount rates run down the side (rows) and terminal growth rates across
+  // the top (columns). Each is the input rate, plus and minus 1 and 2 steps.
+  //
+  // Every cell runs calculateDcf on a copy of the inputs with only those two
+  // rates swapped in, and gets a status:
+  //   "invalid":    calculateDcf refused the pair; valuePerShare is null.
+  //   "unreliable": valid, but the discount rate is less than UNRELIABLE_GAP
+  //                 above terminal growth, so the answer swings wildly.
+  //   "ok":         everything else.
+  //
+  // Returns { discountRates: [5 rates], terminalGrowthRates: [5 rates],
+  //           grid: [5 rows of 5 cells] }, where grid[row][column] is
+  //           { status, valuePerShare }. The centre cell is grid[2][2].
+  function sensitivityTable(inputs, discountRateStep, terminalGrowthStep) {
+    const values = inputs || {};
+    const rateStep =
+      discountRateStep === undefined ? DEFAULT_DISCOUNT_RATE_STEP : discountRateStep;
+    const growthStep =
+      terminalGrowthStep === undefined ? DEFAULT_TERMINAL_GROWTH_STEP : terminalGrowthStep;
+
+    const stepsFromInput = [-2, -1, 0, 1, 2];
+    const discountRates = stepsFromInput.map(function (steps) {
+      return roundTo10Places(values.discountRate + steps * rateStep);
+    });
+    const terminalGrowthRates = stepsFromInput.map(function (steps) {
+      return roundTo10Places(values.terminalGrowthRate + steps * growthStep);
+    });
+
+    const grid = discountRates.map(function (discountRate) {
+      return terminalGrowthRates.map(function (terminalGrowthRate) {
+        // A copy of the inputs with only the two rates changed. The original is left alone.
+        const result = calculateDcf(Object.assign({}, values, {
+          discountRate: discountRate,
+          terminalGrowthRate: terminalGrowthRate,
+        }));
+
+        if (!result.ok) {
+          return { status: "invalid", valuePerShare: null };
+        }
+        const gap = roundTo10Places(discountRate - terminalGrowthRate);
+        return {
+          status: gap < UNRELIABLE_GAP ? "unreliable" : "ok",
+          valuePerShare: result.valuePerShare,
+        };
+      });
+    });
+
+    return {
+      discountRates: discountRates,
+      terminalGrowthRates: terminalGrowthRates,
+      grid: grid,
+    };
+  }
+
   const DcfEngine = {
     presentValue: presentValue,
     validateInputs: validateInputs,
     calculateDcf: calculateDcf,
+    sensitivityTable: sensitivityTable,
   };
 
   // Node has `module`, so hand the engine to whoever require()s this file.
