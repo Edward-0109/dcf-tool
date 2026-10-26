@@ -81,6 +81,26 @@
     return formatAmount(value, "", 1) + "m"; // 120.0m
   }
 
+  // 1 decimal place (2.5%), or 2 if any rate needs it (2.25%), so no rate
+  // ever looks wrongly rounded.
+  function rateDecimals(rates) {
+    const needsTwo = rates.some(function (rate) {
+      const tenthsOfAPercent = rate * 1000;
+      return Math.abs(tenthsOfAPercent - Math.round(tenthsOfAPercent)) > 1e-6;
+    });
+    return needsTwo ? 2 : 1;
+  }
+
+  function percent(value) {
+    return formatPercent(value, rateDecimals([value])); // 9.0%, or 2.25%
+  }
+
+  // "a 9.0%" but "an 8.0%", "an 11.0%" and "an 18.0%": numbers said starting
+  // with a vowel sound (eight, eleven, eighteen, eighty) take "an".
+  function withArticle(text) {
+    return (/^(8|11(?!\d)|18(?!\d))/.test(text) ? "an " : "a ") + text;
+  }
+
   // The "$m" boxes on the money inputs follow the currency dropdown.
   function updateCurrencyLabels() {
     document.querySelectorAll("[data-money-unit]").forEach(function (unit) {
@@ -111,8 +131,8 @@
     setText("headline-value", perShare(result.valuePerShare));
     setText(
       "headline-context",
-      "At a " + formatPercent(inputs.discountRate) + " discount rate and " +
-        formatPercent(inputs.terminalGrowthRate) + " terminal growth."
+      "At " + withArticle(percent(inputs.discountRate)) + " discount rate and " +
+        percent(inputs.terminalGrowthRate) + " terminal growth."
     );
   }
 
@@ -147,16 +167,6 @@
     span.className = "visually-hidden";
     span.textContent = text;
     return span;
-  }
-
-  // 1 decimal place (2.5%), or 2 if any rate needs it (2.25%), so no label
-  // looks wrongly rounded.
-  function rateDecimals(rates) {
-    const needsTwo = rates.some(function (rate) {
-      const tenthsOfAPercent = rate * 1000;
-      return Math.abs(tenthsOfAPercent - Math.round(tenthsOfAPercent)) > 1e-6;
-    });
-    return needsTwo ? 2 : 1;
   }
 
   // One cell of the grid: the value, a dash if it can't be calculated, and a
