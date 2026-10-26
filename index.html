@@ -216,6 +216,37 @@
           </table>
         </section>
 
+        <section class="result-section" aria-labelledby="sensitivity-title">
+          <h3 class="section-title" id="sensitivity-title">Sensitivity: value per share <span class="section-unit" id="sensitivity-unit">($)</span></h3>
+          <!-- app.js fills in the rates and the 25 values from DcfEngine.sensitivityTable. -->
+          <div class="table-wrap">
+            <table class="data-table sensitivity-table">
+              <thead>
+                <tr>
+                  <th scope="col" rowspan="2" class="sensitivity-corner"><span class="label-long">Discount rate</span><span class="label-short">WACC</span></th>
+                  <th scope="colgroup" colspan="5" class="sensitivity-axis">Terminal growth rate</th>
+                </tr>
+                <tr class="sensitivity-rates" id="sensitivity-growth-rates">
+                  <th scope="col"></th><th scope="col"></th><th scope="col"></th><th scope="col"></th><th scope="col"></th>
+                </tr>
+              </thead>
+              <tbody id="sensitivity-rows">
+                <tr><th scope="row"></th><td></td><td></td><td></td><td></td><td></td></tr>
+                <tr><th scope="row"></th><td></td><td></td><td></td><td></td><td></td></tr>
+                <tr><th scope="row"></th><td></td><td></td><td></td><td></td><td></td></tr>
+                <tr><th scope="row"></th><td></td><td></td><td></td><td></td><td></td></tr>
+                <tr><th scope="row"></th><td></td><td></td><td></td><td></td><td></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <!-- "1 point" matches UNRELIABLE_GAP in src/dcf-engine.js: change both together. -->
+          <ul class="table-notes">
+            <li><span class="key-base" aria-hidden="true"></span>Highlighted: the base case, using your inputs.</li>
+            <li>† Discount rate less than 1 point above terminal growth: the value swings wildly, so treat it with caution.</li>
+            <li>– Can't be calculated: terminal growth is at or above the discount rate.</li>
+          </ul>
+        </section>
+
         <section class="result-section" aria-labelledby="cash-flow-chart-title">
           <h3 class="section-title" id="cash-flow-chart-title">Free cash flow and its present value <span class="section-unit">in millions</span></h3>
           <ul class="legend">

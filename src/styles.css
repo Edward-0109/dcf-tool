@@ -18,6 +18,7 @@
   --color-accent: #1d4f91;        /* the one accent: main button, headline figure, typed-in numbers, present-value bars */
   --color-accent-hover: #163f75;  /* main button under the mouse */
   --color-accent-light: #7ea5d8;  /* lighter partner of the accent: free cash flow bars, years 1–5 segment */
+  --color-accent-wash: #e8eff8;   /* faint tint of the accent: base-case cell in the sensitivity table */
   --color-focus-ring: rgba(29, 79, 145, 0.22); /* glow around the box being typed in */
   --color-chart-grid: #e8ebef;    /* chart gridlines */
   --color-chart-zero: #b9c0ca;    /* the chart's zero line */
@@ -56,6 +57,8 @@
   --inputs-width: 340px;          /* inputs column on desktop */
   --unit-box-width: 44px;         /* the "$m" / "%" box inside an input */
   --stale-opacity: 0.4;           /* how faded results look once out of date */
+  --sensitivity-mark-width: 8px;  /* room kept after every sensitivity value (and heading) for a †, so digits line up */
+  --sensitivity-mark-width-small: 6px; /* the same room on very small phones */
 
   /* ---- Charts ---- */
   --chart-height: 240px;          /* cash flow chart, including its year labels */
@@ -418,8 +421,11 @@ select:focus,
   color: var(--color-text-muted);
 }
 
-/* Only a safety net: the tables are laid out to fit a phone without it. */
+/* Only a safety net: the tables are laid out to fit a phone without it.
+   "position: relative" keeps the hidden screen-reader text inside the box,
+   so it can't stretch the page sideways. */
 .table-wrap {
+  position: relative;
   overflow-x: auto;
 }
 
@@ -485,6 +491,77 @@ select:focus,
   font-weight: var(--font-weight-bold);
   border-top: var(--line-thin) solid var(--color-total-rule);
   border-bottom: var(--line-total) double var(--color-total-rule);
+}
+
+/* ---------- Sensitivity table ---------- */
+
+.sensitivity-table td {
+  padding-right: 0;
+}
+
+.sensitivity-table .sensitivity-corner {
+  text-align: left;
+  vertical-align: bottom;
+}
+
+.sensitivity-table .sensitivity-axis {
+  text-align: center;
+  font-weight: var(--font-weight-normal);
+  border-bottom-color: var(--color-border);
+}
+
+/* "Discount rate" normally; the shorter "WACC" on very small phones. */
+.label-short {
+  display: none;
+}
+
+.data-table.sensitivity-table .sensitivity-rates > th {
+  text-align: right;
+  padding-right: var(--sensitivity-mark-width);
+}
+
+/* The base case: your inputs, in the centre. Its row and column labels are bold too. */
+.sensitivity-table th.is-base {
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text);
+}
+
+.sensitivity-table td.is-base {
+  font-weight: var(--font-weight-bold);
+  background: var(--color-accent-wash);
+}
+
+.sensitivity-table td.is-unreliable,
+.sensitivity-table td.is-invalid {
+  color: var(--color-text-muted);
+}
+
+.sensitivity-mark {
+  display: inline-block;
+  width: var(--sensitivity-mark-width);
+  text-align: left;
+}
+
+.table-notes {
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.table-notes li + li {
+  margin-top: var(--space-1);
+}
+
+.key-base {
+  display: inline-block;
+  width: var(--space-3);
+  height: var(--space-3);
+  margin-right: var(--space-2);
+  vertical-align: -2px;
+  background: var(--color-accent-wash);
+  border: var(--line-thin) solid var(--color-border-strong);
 }
 
 /* ---------- Charts ---------- */
@@ -660,7 +737,7 @@ select:focus,
 
 /* ---------- Phones and narrow windows ----------
    CSS can't use variables inside media queries, so the widths where the
-   layout changes (900px and 560px) are written here. app.js uses 900px too. */
+   layout changes (900px, 560px and 400px) are written here. app.js uses 900px too. */
 
 @media (max-width: 900px) {
   .layout {
@@ -710,6 +787,31 @@ select:focus,
   .data-table th,
   .data-table td {
     padding: var(--space-2) var(--space-1);
+  }
+
+  /* The sensitivity grid has six columns, so it gets smaller text and
+     tighter cells on a phone to fit without scrolling. */
+  .data-table.sensitivity-table {
+    font-size: var(--font-size-xs);
+  }
+
+  .data-table.sensitivity-table td {
+    padding-left: var(--space-1);
+    padding-right: 0;
+  }
+}
+
+@media (max-width: 400px) {
+  .sensitivity-table {
+    --sensitivity-mark-width: var(--sensitivity-mark-width-small);
+  }
+
+  .label-long {
+    display: none;
+  }
+
+  .label-short {
+    display: inline;
   }
 }
 

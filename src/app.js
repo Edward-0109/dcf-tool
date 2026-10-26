@@ -139,6 +139,80 @@
     setText("value-per-share", perShare(result.valuePerShare));
   }
 
+  // ---------- Sensitivity table ----------
+
+  // A piece of text only screen readers hear.
+  function screenReaderText(text) {
+    const span = document.createElement("span");
+    span.className = "visually-hidden";
+    span.textContent = text;
+    return span;
+  }
+
+  // 1 decimal place (2.5%), or 2 if any rate needs it (2.25%), so no label
+  // looks wrongly rounded.
+  function rateDecimals(rates) {
+    const needsTwo = rates.some(function (rate) {
+      const tenthsOfAPercent = rate * 1000;
+      return Math.abs(tenthsOfAPercent - Math.round(tenthsOfAPercent)) > 1e-6;
+    });
+    return needsTwo ? 2 : 1;
+  }
+
+  // One cell of the grid: the value, a dash if it can't be calculated, and a
+  // † if it's unreliable. Every cell keeps room for the † so the digits line up.
+  // The screen-reader words go before the value, so they can never poke out
+  // past the table's right edge.
+  function fillSensitivityCell(td, cell, isBase) {
+    td.className = "is-" + cell.status + (isBase ? " is-base" : "");
+    td.replaceChildren();
+
+    if (cell.status === "invalid") {
+      const dash = document.createElement("span");
+      dash.setAttribute("aria-hidden", "true");
+      dash.textContent = "–";
+      td.append(screenReaderText("Can't be calculated"), dash);
+    } else {
+      if (cell.status === "unreliable") {
+        td.append(screenReaderText("Unreliable: "));
+      }
+      td.append(formatAmount(cell.valuePerShare, "", 2));
+    }
+
+    const mark = document.createElement("span");
+    mark.className = "sensitivity-mark";
+    mark.setAttribute("aria-hidden", "true");
+    mark.textContent = cell.status === "unreliable" ? "†" : "";
+    td.append(mark);
+  }
+
+  // The 5 x 5 grid. All 25 values come from the engine; this only lays them out,
+  // with the base case (your inputs) in the centre.
+  function fillSensitivityTable(inputs) {
+    const table = DcfEngine.sensitivityTable(inputs);
+    const centre = 2;
+    setText("sensitivity-unit", "(" + symbol() + ")");
+
+    const growthDecimals = rateDecimals(table.terminalGrowthRates);
+    const growthHeaders = document.getElementById("sensitivity-growth-rates").cells;
+    table.terminalGrowthRates.forEach(function (rate, column) {
+      growthHeaders[column].textContent = formatPercent(rate, growthDecimals);
+      growthHeaders[column].classList.toggle("is-base", column === centre);
+    });
+
+    const discountDecimals = rateDecimals(table.discountRates);
+    const rows = document.getElementById("sensitivity-rows").rows;
+    table.grid.forEach(function (cells, row) {
+      const rowHeader = rows[row].cells[0];
+      rowHeader.textContent = formatPercent(table.discountRates[row], discountDecimals);
+      rowHeader.classList.toggle("is-base", row === centre);
+
+      cells.forEach(function (cell, column) {
+        fillSensitivityCell(rows[row].cells[column + 1], cell, row === centre && column === centre);
+      });
+    });
+  }
+
   // ---------- Chart 1: free cash flow and its present value, by year ----------
 
   function svgElement(tag, attributes) {
@@ -369,6 +443,7 @@
     fillHeadline(result, inputs);
     fillForecastTable(result);
     fillValueTable(result, inputs);
+    fillSensitivityTable(inputs);
     drawCashFlowChart(result);
     drawValueSplit(result);
 
