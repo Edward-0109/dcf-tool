@@ -1,0 +1,78 @@
+# DCF valuation tool
+
+A discounted cash flow (DCF) valuation web page, built in stages as a learning
+project. The owner is a beginner learning how projects are structured.
+
+## How to work on this project
+
+- **Plan first.** Before writing any code for a stage, explain the plan in plain
+  English (what's added, which files change and why), then **wait for approval**.
+  Flag anything that changes an earlier decision and offer a recommendation.
+- **Big stages split in two:** "a" is logic with tests and no page changes; "b"
+  connects it to the page.
+- **After building:** run the tests, check the page in a browser (desktop, 375px
+  and 320px phone widths, and opened straight from the file), then give a short
+  **hand test** the owner can do themselves.
+- **Save only when asked**, as one commit named like `Stage 6a: ...`, then push.
+- Explain things plainly; avoid unexplained jargon.
+
+## Rules
+
+- **Ask before changing `src/dcf-engine.js`** or any existing test.
+- **Never change a hand-checked expected value in a test.** If a test fails,
+  fix the code.
+- **Plain HTML, CSS and JavaScript.** No framework, no build step, no outside
+  libraries: the page must work offline when `index.html` is opened as a local file.
+- **Classic `<script>` tags, not modules** (browsers block modules on `file://`).
+  Each file in `src/` works both ways: `module.exports` in Node, a global such as
+  `DcfEngine` in the browser. Script order in `index.html` matters.
+- **Full precision inside; round only for display.** The Excel export stores
+  full-precision numbers and formats them.
+- **Messages are plain English**, shown on the page, never in pop-ups.
+- **Every colour, font size and spacing value is a variable** at the top of
+  `src/styles.css`. The charts and the Excel file's colours follow the same idea.
+
+## Files
+
+| File | Job |
+|---|---|
+| `index.html` | The page's structure |
+| `src/styles.css` | How it looks, including the phone and print layouts |
+| `src/dcf-engine.js` | All the valuation maths and input checks (`calculateDcf`, `sensitivityTable`) |
+| `src/conversions.js` | Typed text ↔ numbers, and display formatting |
+| `src/scenarios.js` | Saved scenarios in the browser's localStorage |
+| `src/xlsx-writer.js` | A small Excel (.xlsx) file writer |
+| `src/exports.js` | The Excel workbook, and scenario backup and restore |
+| `src/app.js` | Connects everything to the page; no maths |
+| `tests/*.test.js` | Node tests for every file above except `app.js` |
+
+## Commands
+
+```bash
+npm test          # all tests (Node's built-in test runner)
+open index.html   # open the tool in the default browser
+```
+
+## Checking in a browser
+
+- The preview server (`static-preview` in the parent folder's `.claude/launch.json`)
+  serves `~/Claude`, so the page is at `http://localhost:8934/dcf-tool/index.html`.
+  It caches old files: refresh them with `fetch(url, { cache: "reload" })`, then reload.
+- To check the page as a local file, or print it to PDF, use headless Google
+  Chrome. It only runs outside the Bash sandbox.
+
+## Git and GitHub
+
+- Private repository: `github.com/Edward-0109/dcf-tool`, branch `main`.
+- Pushing uses a token saved in the macOS keychain. Push with
+  `GIT_TERMINAL_PROMPT=0 git push`, and never ask for or handle the token.
+
+## Where things stand
+
+Done: stages 1 (engine), 2 (page and visuals), 3 (sensitivity table),
+4 (scenarios), 5 (Excel export, print layout, scenario backups).
+
+Possible next stages:
+- 6: a richer model, such as a margin for each year, mid-year discounting, an
+  exit-multiple terminal value, or live formulas in the Excel export.
+- 7: publish on GitHub Pages.
