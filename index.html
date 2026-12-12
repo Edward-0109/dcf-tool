@@ -12,12 +12,14 @@
     <div class="page-header-inner">
       <h1>DCF Valuation</h1>
       <p>Discounted cash flow model · figures in millions, except per-share values</p>
+      <!-- Only on paper: which scenario this is, and when it was printed. -->
+      <p class="print-only print-heading" id="print-heading"></p>
     </div>
   </header>
 
   <main class="layout">
     <!-- Left on desktop, top on a phone: the inputs. The values below are the example company. -->
-    <section class="panel" aria-labelledby="inputs-title">
+    <section class="panel inputs-panel" aria-labelledby="inputs-title">
       <div class="panel-head">
         <h2 class="panel-title" id="inputs-title">Assumptions</h2>
         <p class="panel-note">Example Industrials plc is an illustrative example. Replace its figures with your own.</p>
@@ -67,7 +69,14 @@
         </div>
 
         <div class="scenario-message" id="scenario-message" role="status" aria-live="polite"></div>
-        <p class="scenario-compare"><a href="#comparison-title" id="scenario-compare-link">Compare scenarios ↓</a></p>
+        <p class="scenario-links">
+          <a href="#comparison-title" id="scenario-compare-link">Compare scenarios ↓</a>
+          <span class="link-separator" aria-hidden="true">·</span>
+          <button type="button" class="link-button" id="scenario-backup" aria-label="Back up scenarios to a file">Back up</button>
+          <span class="link-separator" aria-hidden="true">·</span>
+          <button type="button" class="link-button" id="scenario-restore" aria-label="Restore scenarios from a backup file">Restore</button>
+          <input type="file" id="scenario-restore-file" accept=".json,application/json" hidden>
+        </p>
         <p class="hint scenario-note" id="scenario-note">Scenarios are saved in this browser, on this device only.</p>
         <p class="hint scenario-note" id="scenario-problem" hidden></p>
       </div>
@@ -179,8 +188,12 @@
 
     <!-- Right on desktop, below on a phone: the output. app.js fills it in, or shows the engine's messages. -->
     <section class="panel results" id="results" aria-labelledby="results-title">
-      <div class="panel-head">
+      <div class="panel-head results-head">
         <h2 class="panel-title" id="results-title">Valuation</h2>
+        <div class="export-actions">
+          <button type="button" class="btn btn-secondary" id="export-excel">Download for Excel</button>
+          <button type="button" class="btn btn-secondary" id="export-print">Print / Save as PDF</button>
+        </div>
       </div>
 
       <p class="visually-hidden" id="status" aria-live="polite"></p>
@@ -195,6 +208,14 @@
       </p>
 
       <div id="results-body" hidden>
+        <!-- Only on paper, where the input boxes aren't printed: the assumptions behind these results. -->
+        <section class="result-section print-only" aria-labelledby="print-assumptions-title">
+          <h3 class="section-title" id="print-assumptions-title">Assumptions</h3>
+          <table class="data-table print-assumptions">
+            <tbody id="print-assumptions"></tbody>
+          </table>
+        </section>
+
         <div class="headline">
           <p class="headline-label">Value per share</p>
           <p class="headline-value" id="headline-value"></p>
@@ -366,6 +387,8 @@
   <script src="src/dcf-engine.js"></script>
   <script src="src/conversions.js"></script>
   <script src="src/scenarios.js"></script>
+  <script src="src/xlsx-writer.js"></script>
+  <script src="src/exports.js"></script>
   <script src="src/app.js"></script>
 </body>
 </html>

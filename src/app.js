@@ -8,7 +8,8 @@
 //      messages if something is wrong.
 //
 // It also connects the Scenario dropdown and buttons to the scenario store
-// (scenarios.js), and fills the scenario comparison table.
+// (scenarios.js), fills the scenario comparison table, and handles the
+// Excel download, printing, and scenario backups (exports.js).
 //
 // No valuation maths happens here. This file only reads from and draws on the page.
 
@@ -36,6 +37,8 @@
   const cashFlowTooltip = document.getElementById("cash-flow-tooltip");
   const splitChart = document.getElementById("split-chart");
   const splitUnavailable = document.getElementById("split-unavailable");
+  const excelButton = document.getElementById("export-excel");
+  const printButton = document.getElementById("export-print");
 
   const formatAmount = DcfConversions.formatAmount;
   const formatPercent = DcfConversions.formatPercent;
@@ -274,6 +277,7 @@
     }
     cashFlowSvg.setAttribute("width", width);
     cashFlowSvg.setAttribute("height", height);
+    cashFlowSvg.setAttribute("viewBox", "0 0 " + width + " " + height); // lets it shrink to fit paper
 
     const barMaxWidth = cssSize("--chart-bar-max-width");
     const barGap = cssSize("--chart-bar-gap");
@@ -452,6 +456,8 @@
     shown = { result: result, inputs: inputs };
     errorBox.hidden = true;
     resultsBody.hidden = false; // before drawing, so the chart can measure its width
+    excelButton.disabled = false;
+    printButton.disabled = false;
 
     fillHeadline(result, inputs);
     fillForecastTable(result);
@@ -477,6 +483,8 @@
     // Hide every old figure so it can't be mistaken for a current valuation.
     resultsBody.hidden = true;
     errorBox.hidden = false;
+    excelButton.disabled = true; // nothing to export until the inputs are fixed
+    printButton.disabled = true;
     status.textContent = "";
   }
 
@@ -761,6 +769,8 @@
 
     fillScenarioSelect(scenarios);
     fillComparisonTable(scenarios);
+    document.getElementById("scenario-backup").disabled = scenarios.length === 0;
+    document.getElementById("scenario-restore").disabled = !store.isAvailable();
     updateScenarioControls();
 
     // The store's note if saved data was unreadable and had to be set aside.
@@ -994,6 +1004,140 @@
     setText("scenario-note", UNAVAILABLE_NOTE);
     setText("comparison-empty", "Saving scenarios isn't available in this browser, so there are none to compare.");
   }
+
+  // ---------- Exports: Excel, printing and scenario backups ----------
+  //
+  // The files themselves are built by exports.js; this section only gathers
+  // what goes in them and hands the result to the browser.
+
+  const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+  // What a file calls the inputs on screen, e.g. "Base case", or
+  // "Base case (edited)" once the boxes no longer match what was saved.
+  function scenarioLabel() {
+    const edited = hasUnsavedChanges();
+    if (loaded.kind === "saved") {
+      return loaded.name + (edited ? " (edited)" : "");
+    }
+    if (loaded.kind === "example") {
+      return "Example Industrials plc" + (edited ? " (edited)" : " (built-in)");
+    }
+    return null; // shown as "Unsaved inputs"
+  }
+
+  // Hands a file to the browser, which saves it (usually into Downloads).
+  function downloadFile(contents, fileName, type) {
+    const url = URL.createObjectURL(new Blob([contents], { type: type }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = fileName;
+    link.hidden = true;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(function () {
+      URL.revokeObjectURL(url); // tidy up once the browser has taken the file
+    }, 10000);
+  }
+
+  // If the boxes have changed since the last Calculate, recalculate first, so
+  // a file can never show out-of-date numbers. True if there's a valuation to export.
+  function bringResultsUpToDate() {
+    if (resultsPanel.classList.contains("is-stale")) {
+      runValuation();
+    }
+    return shown !== null;
+  }
+
+  excelButton.addEventListener("click", function () {
+    if (!bringResultsUpToDate()) {
+      return; // the error box already explains what to fix
+    }
+    const contents = currentContents();
+    const workbook = DcfExports.buildValuationWorkbook(contents.inputs, contents.currency, {
+      scenarioName: scenarioLabel(),
+      savedScenarios: store.list(),
+    });
+    if (workbook.ok) {
+      downloadFile(workbook.bytes, workbook.fileName, XLSX_TYPE);
+      status.textContent = "Downloaded " + workbook.fileName + ".";
+    }
+  });
+
+  // The assumptions table and heading that only appear on paper, from the
+  // inputs behind the results on screen.
+  function fillPrintSheet() {
+    if (!shown) {
+      return;
+    }
+    const inputs = shown.inputs;
+    const today = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+    setText("print-heading", (scenarioLabel() || "Unsaved inputs") + " · printed " + today);
+
+    const lines = [
+      ["Current revenue", formatAmount(inputs.currentRevenue, symbol(), 1) + "m"],
+      ["Revenue growth, years 1–5", inputs.revenueGrowthRates.map(percent).join("  ·  ")],
+      ["Free cash flow margin", percent(inputs.fcfMargin)],
+      ["Discount rate (WACC)", percent(inputs.discountRate)],
+      ["Terminal growth rate", percent(inputs.terminalGrowthRate)],
+      ["Net debt", formatAmount(inputs.netDebt, symbol(), 1) + "m"],
+      ["Shares outstanding", millions(inputs.sharesOutstanding)],
+    ];
+    document.getElementById("print-assumptions").replaceChildren(...lines.map(function (line) {
+      const label = document.createElement("th");
+      label.scope = "row";
+      label.textContent = line[0];
+      const value = document.createElement("td");
+      value.textContent = line[1];
+      const row = document.createElement("tr");
+      row.append(label, value);
+      return row;
+    }));
+  }
+
+  printButton.addEventListener("click", function () {
+    if (bringResultsUpToDate()) {
+      window.print(); // the print layout in styles.css takes over from here
+    }
+  });
+
+  // Printing from the browser's own menu (or Cmd+P) gets the same sheet.
+  window.addEventListener("beforeprint", fillPrintSheet);
+
+  document.getElementById("scenario-backup").addEventListener("click", function () {
+    closePrompts();
+    const scenarios = store.list();
+    const backup = DcfExports.buildScenarioBackup(scenarios);
+    downloadFile(backup.text, backup.fileName, "application/json");
+    showScenarioMessage([
+      "Backed up " + scenarios.length + " scenario" + (scenarios.length === 1 ? "" : "s") +
+        " to " + backup.fileName + ". Keep it somewhere safe.",
+    ], false);
+  });
+
+  // Restore: open the file picker, then read the chosen file.
+  const restoreFile = document.getElementById("scenario-restore-file");
+
+  document.getElementById("scenario-restore").addEventListener("click", function () {
+    closePrompts();
+    clearScenarioMessage();
+    restoreFile.value = ""; // so choosing the same file again still counts as a change
+    restoreFile.click();
+  });
+
+  restoreFile.addEventListener("change", function () {
+    const file = restoreFile.files[0];
+    if (!file) {
+      return; // the picker was cancelled
+    }
+    file.text().then(function (text) {
+      const result = DcfExports.restoreScenarioBackup(store, text);
+      renderScenarios();
+      showScenarioMessage(result.ok ? [result.message] : result.errors, !result.ok);
+    }).catch(function () {
+      showScenarioMessage(["That file couldn't be read. Choose a scenario backup file (.json)."], true);
+    });
+  });
 
   // ---------- Events ----------
 

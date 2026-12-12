@@ -377,6 +377,17 @@ select:focus,
   text-decoration: underline;
 }
 
+.link-button:disabled {
+  color: var(--color-text-faint);
+  text-decoration: none;
+  cursor: default;
+}
+
+.link-separator {
+  margin: 0 var(--space-1);
+  color: var(--color-text-faint);
+}
+
 .link-button:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
@@ -479,23 +490,48 @@ select:focus,
   margin-top: var(--space-2);
 }
 
-.scenario-compare {
+.scenario-links {
   margin: var(--space-2) 0 0;
   font-size: var(--font-size-sm);
 }
 
-.scenario-compare a {
+.scenario-links a {
   color: var(--color-accent);
   text-decoration: none;
 }
 
-.scenario-compare a:hover {
+.scenario-links a:hover {
   text-decoration: underline;
 }
 
 /* The comparison heading can take focus after the jump, but shouldn't show a box. */
 #comparison-title:focus {
   outline: none;
+}
+
+/* ---------- Export buttons, beside the "Valuation" heading ---------- */
+
+.results-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+}
+
+.export-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.export-actions .btn {
+  padding: var(--space-1) var(--space-3);
+}
+
+/* Parts of the page that only appear when printed. */
+.print-only {
+  display: none;
 }
 
 /* ---------- Messages above the results ---------- */
@@ -1049,29 +1085,85 @@ select:focus,
 
 /* ---------- Printing ---------- */
 
+@page {
+  margin: 14mm;
+}
+
 @media print {
   body {
     background: var(--color-panel);
+    /* Keep the shading, blue bars and chart colours on paper. */
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 
+  .page-header {
+    border-bottom: var(--line-thin) solid var(--color-text);
+  }
+
+  .page-header-inner,
   .layout {
     display: block;
+    max-width: none;
     padding: 0;
   }
 
+  .print-only {
+    display: block;
+  }
+
+  .print-heading {
+    font-weight: var(--font-weight-bold);
+    color: var(--color-text);
+  }
+
+  /* On paper, the input boxes and every button are left out: the
+     assumptions table at the top of the results takes their place. */
+  .inputs-panel,
+  .export-actions,
+  .stale-notice,
+  .chart-tooltip {
+    display: none !important;
+  }
+
   .panel {
-    margin-top: var(--space-4);
     border: 0;
+  }
+
+  .panel-head,
+  .headline,
+  .result-section {
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  .notes {
+    margin-left: 0;
+    margin-right: 0;
+  }
+
+  /* Results print as they were last calculated, at full strength. */
+  .results.is-stale #results-body {
+    opacity: 1;
+  }
+
+  /* Keep each table and chart in one piece. */
+  .headline,
+  .result-section {
     break-inside: avoid;
   }
 
-  .actions,
-  .stale-notice,
-  .scenario-actions,
-  .scenario-prompt,
-  .scenario-message,
-  .scenario-compare,
-  .scenario-note {
-    display: none !important;
+  /* The chart shrinks to fit the paper instead of keeping its screen width. */
+  .chart {
+    height: auto;
+  }
+
+  .chart svg {
+    width: 100%;
+    height: auto;
+  }
+
+  .print-assumptions th {
+    width: 45%;
   }
 }
