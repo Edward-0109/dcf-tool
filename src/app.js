@@ -7,6 +7,9 @@
 //   4. fills in the headline, tables and charts, or shows the engine's
 //      messages if something is wrong.
 //
+// It also connects the Scenario dropdown and buttons to the scenario store
+// (scenarios.js), and fills the scenario comparison table.
+//
 // No valuation maths happens here. This file only reads from and draws on the page.
 
 (function () {
@@ -504,6 +507,494 @@
     resultsPanel.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
   }
 
+  // ---------- Scenarios ----------
+  //
+  // Saved sets of inputs. The store (scenarios.js) decides what can be saved
+  // and remembers it; this section only connects the store to the dropdown,
+  // the buttons and the comparison table.
+
+  const scenarioBar = document.getElementById("scenario-bar");
+  const scenarioSelect = document.getElementById("scenario-select");
+  const unsavedMarker = document.getElementById("scenario-unsaved");
+  const saveNewButton = document.getElementById("scenario-save-new");
+  const updateButton = document.getElementById("scenario-update");
+  const renameButton = document.getElementById("scenario-rename");
+  const deleteButton = document.getElementById("scenario-delete");
+  const nameForm = document.getElementById("scenario-name-form");
+  const nameInput = document.getElementById("scenario-name");
+  const deleteConfirm = document.getElementById("scenario-delete-confirm");
+  const switchConfirm = document.getElementById("scenario-switch-confirm");
+  const scenarioMessage = document.getElementById("scenario-message");
+  const comparisonRows = document.getElementById("comparison-rows");
+  const comparisonContent = document.getElementById("comparison-content");
+  const comparisonEmpty = document.getElementById("comparison-empty");
+
+  // The six single boxes, by name. (The five growth boxes are growth1 to growth5.)
+  const SINGLE_BOXES = [
+    "currentRevenue", "fcfMargin", "discountRate", "terminalGrowthRate", "netDebt", "sharesOutstanding",
+  ];
+  const UNAVAILABLE_NOTE =
+    "Saving scenarios isn't available in this browser (for example in some " +
+    "private-browsing windows). Everything else still works.";
+
+  // The browser's storage box. A browser with storage blocked can refuse
+  // even to hand it over, which shows up as an error here.
+  function browserStorage() {
+    try {
+      return window.localStorage;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  const store = DcfScenarios.createStore(browserStorage());
+
+  // Everything a scenario remembers: the text in every box, and the currency.
+  function currentContents() {
+    return { inputs: readForm(), currency: symbol() };
+  }
+
+  // The built-in example is whatever is written into index.html.
+  form.reset();
+  const example = currentContents();
+
+  // What's loaded into the boxes: the built-in example ("example"), one of your
+  // saved scenarios ("saved", with its name), or neither ("none", which happens
+  // after deleting the scenario on screen).
+  let loaded = { kind: "example" };
+  // The boxes and currency as they were when loaded, to spot unsaved changes.
+  let baseline = example;
+  // Where to go if the answer to "discard and switch?" is yes.
+  let pendingSwitch = null;
+  // Whether the name box is naming a new scenario ("new") or renaming one ("rename").
+  let nameFormMode = "new";
+  // The control that opened the question on screen, so focus can go back to it.
+  let promptOpener = null;
+
+  function sameName(a, b) {
+    return a.toLowerCase() === b.toLowerCase(); // the store ignores capitals, so we do too
+  }
+
+  function sameContents(a, b) {
+    return (
+      a.currency === b.currency &&
+      SINGLE_BOXES.every(function (key) {
+        return a.inputs[key] === b.inputs[key];
+      }) &&
+      a.inputs.revenueGrowthRates.every(function (text, i) {
+        return text === b.inputs.revenueGrowthRates[i];
+      })
+    );
+  }
+
+  function hasUnsavedChanges() {
+    return !sameContents(currentContents(), baseline);
+  }
+
+  // True if `target` is what's already loaded.
+  function isLoaded(target) {
+    return (
+      target.kind === loaded.kind &&
+      (target.kind !== "saved" || sameName(target.name, loaded.name))
+    );
+  }
+
+  // Puts a scenario's text back into the boxes, exactly as it was typed.
+  function fillForm(contents) {
+    const fields = form.elements;
+    SINGLE_BOXES.forEach(function (key) {
+      fields[key].value = contents.inputs[key];
+    });
+    contents.inputs.revenueGrowthRates.forEach(function (text, i) {
+      fields["growth" + (i + 1)].value = text;
+    });
+    currencySelect.value = contents.currency;
+    updateCurrencyLabels();
+  }
+
+  // ----- Messages under the buttons -----
+
+  function showScenarioMessage(messages, isError) {
+    scenarioMessage.replaceChildren();
+    messages.forEach(function (message) {
+      const line = document.createElement("p");
+      line.textContent = message;
+      scenarioMessage.appendChild(line);
+    });
+    scenarioMessage.classList.toggle("is-error", isError);
+  }
+
+  function clearScenarioMessage() {
+    scenarioMessage.replaceChildren();
+  }
+
+  // ----- The dropdown -----
+
+  // Each dropdown choice has a value: "example", "none", or "saved:" plus the name.
+  function selectValue(target) {
+    return target.kind === "saved" ? "saved:" + target.name : target.kind;
+  }
+
+  function targetFromSelect() {
+    const value = scenarioSelect.value;
+    return value.indexOf("saved:") === 0
+      ? { kind: "saved", name: value.slice("saved:".length) }
+      : { kind: value };
+  }
+
+  function newOption(value, text) {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = text;
+    return option;
+  }
+
+  function fillScenarioSelect(scenarios) {
+    scenarioSelect.replaceChildren();
+    if (loaded.kind === "none") {
+      scenarioSelect.appendChild(newOption("none", "Unsaved inputs"));
+    }
+    scenarioSelect.appendChild(newOption("example", "Example Industrials plc (built-in)"));
+    if (scenarios.length > 0) {
+      const group = document.createElement("optgroup");
+      group.label = "Saved scenarios";
+      scenarios.forEach(function (scenario) {
+        group.appendChild(newOption(selectValue({ kind: "saved", name: scenario.name }), scenario.name));
+      });
+      scenarioSelect.appendChild(group);
+    }
+    scenarioSelect.value = selectValue(loaded);
+  }
+
+  // Switches buttons on or off, and shows the "unsaved changes" marker when needed.
+  function updateScenarioControls() {
+    const available = store.isAvailable();
+    const onSavedScenario = available && loaded.kind === "saved";
+    saveNewButton.disabled = !available;
+    updateButton.disabled = !onSavedScenario; // the built-in example can't be changed
+    renameButton.disabled = !onSavedScenario;
+    deleteButton.disabled = !onSavedScenario;
+    unsavedMarker.hidden = loaded.kind === "none" || !hasUnsavedChanges();
+  }
+
+  // ----- The comparison table -----
+
+  function comparisonCell(text, className) {
+    const cell = document.createElement("td");
+    if (className) {
+      cell.className = className;
+    }
+    cell.textContent = text;
+    return cell;
+  }
+
+  // One row: a saved scenario valued by the engine, shown in its own currency.
+  function comparisonRow(scenario) {
+    const inputs = DcfConversions.toEngineInputs(scenario.inputs);
+    const result = DcfEngine.calculateDcf(inputs);
+    const isCurrent = loaded.kind === "saved" && sameName(loaded.name, scenario.name);
+
+    // Saved scenarios are always valid, so the dashes are only a safety net
+    // for saved data that was edited by hand.
+    const dash = "–";
+    const discountRate = result.ok ? percent(inputs.discountRate) : dash;
+    const terminalGrowth = result.ok ? percent(inputs.terminalGrowthRate) : dash;
+
+    // The name is a button, so it can be clicked or reached with the keyboard.
+    const name = document.createElement("button");
+    name.type = "button";
+    name.className = "link-button";
+    name.textContent = scenario.name;
+    if (isCurrent) {
+      name.setAttribute("aria-current", "true");
+    }
+    name.addEventListener("click", function () {
+      requestSwitch({ kind: "saved", name: scenario.name }, name);
+    });
+
+    // On a phone the two rate columns are hidden and shown under the name instead.
+    const rates = document.createElement("span");
+    rates.className = "comparison-rates-inline";
+    // Each rate stays in one piece, so a line can only break between the two.
+    const waccPart = document.createElement("span");
+    waccPart.textContent = "WACC " + discountRate;
+    const growthPart = document.createElement("span");
+    growthPart.textContent = "growth " + terminalGrowth;
+    rates.append(waccPart, " · ", growthPart);
+
+    const header = document.createElement("th");
+    header.scope = "row";
+    header.append(name, rates);
+
+    const row = document.createElement("tr");
+    row.classList.toggle("is-current", isCurrent);
+    row.append(
+      header,
+      comparisonCell(discountRate, "comparison-rate"),
+      comparisonCell(terminalGrowth, "comparison-rate"),
+      comparisonCell(result.ok ? formatAmount(result.enterpriseValue, scenario.currency, 0) : dash),
+      comparisonCell(result.ok ? formatAmount(result.equityValue, scenario.currency, 0) : dash),
+      comparisonCell(result.ok ? DcfConversions.formatPerShare(result.valuePerShare, scenario.currency) : dash)
+    );
+    return row;
+  }
+
+  function fillComparisonTable(scenarios) {
+    comparisonRows.replaceChildren(...scenarios.map(comparisonRow));
+    comparisonContent.hidden = scenarios.length === 0;
+    comparisonEmpty.hidden = scenarios.length > 0;
+  }
+
+  // Redraws everything that depends on the saved scenarios.
+  function renderScenarios() {
+    const scenarios = store.list();
+
+    // If the loaded scenario has gone (say, deleted in another tab), keep the
+    // boxes as they are and call them unsaved.
+    const stillSaved = scenarios.some(function (scenario) {
+      return loaded.kind === "saved" && sameName(scenario.name, loaded.name);
+    });
+    if (loaded.kind === "saved" && !stillSaved) {
+      loaded = { kind: "none" };
+      baseline = currentContents();
+    }
+
+    fillScenarioSelect(scenarios);
+    fillComparisonTable(scenarios);
+    updateScenarioControls();
+
+    // The store's note if saved data was unreadable and had to be set aside.
+    const problem = store.problem();
+    document.getElementById("scenario-problem").hidden = !problem;
+    setText("scenario-problem", problem || "");
+  }
+
+  // ----- The questions asked on the page: name, delete, discard -----
+
+  // Hides any open question and forgets an unanswered "switch?".
+  function closePrompts() {
+    nameForm.hidden = true;
+    deleteConfirm.hidden = true;
+    switchConfirm.hidden = true;
+    pendingSwitch = null;
+    scenarioSelect.value = selectValue(loaded);
+  }
+
+  function openPrompt(prompt, opener, focusTarget) {
+    closePrompts();
+    clearScenarioMessage();
+    prompt.hidden = false;
+    promptOpener = opener;
+    focusTarget.focus(); // also scrolls the question into view
+  }
+
+  // Puts the keyboard back on the control that opened the question, if it's still usable.
+  function returnFocus() {
+    const usable = promptOpener && promptOpener.isConnected && !promptOpener.disabled;
+    (usable ? promptOpener : scenarioSelect).focus();
+  }
+
+  function cancelPrompt() {
+    closePrompts();
+    returnFocus();
+  }
+
+  // Tidies up after a save, update, rename or delete that worked.
+  function finishAction(message, recalculate) {
+    closePrompts();
+    if (recalculate) {
+      runValuation(); // so the results on screen match what was just saved
+    }
+    renderScenarios();
+    showScenarioMessage([message], false);
+    returnFocus();
+  }
+
+  // ----- Loading and switching -----
+
+  function loadScenario(target) {
+    let contents = example;
+    if (target.kind === "saved") {
+      const scenario = store.get(target.name);
+      if (!scenario) {
+        closePrompts();
+        renderScenarios();
+        showScenarioMessage(["There's no saved scenario called \"" + target.name + "\"."], true);
+        return;
+      }
+      contents = scenario;
+      target = { kind: "saved", name: scenario.name };
+    }
+
+    closePrompts();
+    clearScenarioMessage();
+    fillForm(contents);
+    loaded = target;
+    baseline = currentContents();
+    runValuation();
+    renderScenarios();
+  }
+
+  // Loads `target`, but asks first if that would throw away unsaved changes.
+  function requestSwitch(target, opener) {
+    if (!hasUnsavedChanges()) {
+      loadScenario(target);
+      return;
+    }
+
+    let summary = "The inputs on screen aren't saved.";
+    if (loaded.kind === "saved") {
+      summary = "You have unsaved changes to \"" + loaded.name + "\".";
+    } else if (loaded.kind === "example") {
+      summary = "You have unsaved changes to the example.";
+    }
+    setText("scenario-switch-text", summary);
+    openPrompt(switchConfirm, opener, document.getElementById("scenario-switch-keep"));
+    pendingSwitch = target;
+    scenarioSelect.value = selectValue(target); // may not match any choice; then nothing shows as picked
+  }
+
+  // ----- Save as new, update, rename, delete -----
+
+  function saveAsNew(typedName) {
+    const contents = currentContents();
+    const result = store.saveNew(typedName, contents.inputs, contents.currency);
+    if (!result.ok) {
+      showScenarioMessage(result.errors, true);
+      return;
+    }
+    loaded = { kind: "saved", name: store.get(typedName).name };
+    baseline = contents;
+    finishAction("Saved \"" + loaded.name + "\".", true);
+  }
+
+  function renameLoaded(typedName) {
+    const result = store.rename(loaded.name, typedName);
+    if (!result.ok) {
+      showScenarioMessage(result.errors, true);
+      return;
+    }
+    loaded = { kind: "saved", name: store.get(typedName).name };
+    finishAction("Renamed to \"" + loaded.name + "\".", false);
+  }
+
+  function updateLoaded() {
+    closePrompts();
+    const contents = currentContents();
+    const result = store.update(loaded.name, contents.inputs, contents.currency);
+    if (!result.ok) {
+      renderScenarios();
+      showScenarioMessage(result.errors, true);
+      return;
+    }
+    baseline = contents;
+    promptOpener = updateButton;
+    finishAction("Updated \"" + loaded.name + "\".", true);
+  }
+
+  function deleteLoaded() {
+    const name = loaded.name;
+    const result = store.remove(name);
+    if (!result.ok) {
+      closePrompts();
+      renderScenarios();
+      showScenarioMessage(result.errors, true);
+      return;
+    }
+    // The boxes stay as they are; they just no longer belong to a saved scenario.
+    loaded = { kind: "none" };
+    baseline = currentContents();
+    finishAction("Deleted \"" + name + "\".", false);
+  }
+
+  function openNameForm(mode, opener) {
+    nameFormMode = mode;
+    const renaming = mode === "rename";
+    setText("scenario-name-label", renaming ? "New name for \"" + loaded.name + "\"" : "Name for the new scenario");
+    setText("scenario-name-submit", renaming ? "Rename" : "Save");
+    nameInput.value = renaming ? loaded.name : "";
+    openPrompt(nameForm, opener, nameInput);
+    nameInput.select();
+  }
+
+  // ----- Scenario events -----
+
+  scenarioSelect.addEventListener("change", function () {
+    const target = targetFromSelect();
+    if (isLoaded(target)) {
+      closePrompts(); // picked the loaded one again: nothing to switch to
+      return;
+    }
+    requestSwitch(target, scenarioSelect);
+  });
+
+  saveNewButton.addEventListener("click", function () {
+    openNameForm("new", saveNewButton);
+  });
+
+  renameButton.addEventListener("click", function () {
+    openNameForm("rename", renameButton);
+  });
+
+  updateButton.addEventListener("click", updateLoaded);
+
+  deleteButton.addEventListener("click", function () {
+    setText("scenario-delete-text", "Delete \"" + loaded.name + "\"? This can't be undone.");
+    openPrompt(deleteConfirm, deleteButton, document.getElementById("scenario-delete-cancel"));
+  });
+
+  nameForm.addEventListener("submit", function (event) {
+    event.preventDefault(); // stop the browser from reloading the page
+    if (nameFormMode === "rename") {
+      renameLoaded(nameInput.value);
+    } else {
+      saveAsNew(nameInput.value);
+    }
+  });
+
+  // Typing a different name clears the message about the last one.
+  nameInput.addEventListener("input", clearScenarioMessage);
+
+  document.getElementById("scenario-delete-yes").addEventListener("click", deleteLoaded);
+
+  document.getElementById("scenario-switch-discard").addEventListener("click", function () {
+    loadScenario(pendingSwitch);
+    scenarioSelect.focus();
+  });
+
+  ["scenario-name-cancel", "scenario-delete-cancel", "scenario-switch-keep"].forEach(function (id) {
+    document.getElementById(id).addEventListener("click", cancelPrompt);
+  });
+
+  // Escape closes whichever question is open.
+  scenarioBar.addEventListener("keydown", function (event) {
+    const promptIsOpen = !nameForm.hidden || !deleteConfirm.hidden || !switchConfirm.hidden;
+    if (event.key === "Escape" && promptIsOpen) {
+      cancelPrompt();
+    }
+  });
+
+  // "Compare scenarios": jump down to the comparison table in the results.
+  document.getElementById("scenario-compare-link").addEventListener("click", function (event) {
+    event.preventDefault();
+    if (resultsBody.hidden) {
+      showScenarioMessage(["Fix the inputs shown in the results first. The comparison appears with the results."], true);
+      return;
+    }
+    const heading = document.getElementById("comparison-title");
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    heading.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+    heading.focus({ preventScroll: true }); // so keyboard and screen-reader users land there too
+  });
+
+  // If scenarios change in another tab of this page, catch up.
+  window.addEventListener("storage", renderScenarios);
+
+  if (!store.isAvailable()) {
+    setText("scenario-note", UNAVAILABLE_NOTE);
+    setText("comparison-empty", "Saving scenarios isn't available in this browser, so there are none to compare.");
+  }
+
   // ---------- Events ----------
 
   form.addEventListener("submit", function (event) {
@@ -513,10 +1004,13 @@
   });
 
   // Typing in any box makes the results out of date. Changing currency doesn't.
+  // Either one can mean the loaded scenario now has unsaved changes.
   form.addEventListener("input", function (event) {
     if (event.target !== currencySelect) {
       setStale(true);
     }
+    clearScenarioMessage();
+    updateScenarioControls();
   });
 
   // Currency changes the symbol only, so redraw what's on screen with the new one.
@@ -525,12 +1019,12 @@
     if (shown) {
       showResults(shown.result, shown.inputs);
     }
+    updateScenarioControls();
   });
 
+  // Puts every box (and the currency) back to what's written in index.html.
   resetButton.addEventListener("click", function () {
-    form.reset(); // puts every box (and the currency) back to what's written in index.html
-    updateCurrencyLabels();
-    runValuation();
+    loadScenario({ kind: "example" });
   });
 
   // Redraw the bar chart whenever its width changes, e.g. when a phone is rotated.
@@ -547,7 +1041,8 @@
     }
   });
 
-  // Show the example company's valuation as soon as the page opens.
+  // Show the example company's valuation, and any saved scenarios, as soon as the page opens.
   updateCurrencyLabels();
   runValuation();
+  renderScenarios();
 })();

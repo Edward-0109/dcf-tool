@@ -15,10 +15,10 @@
   --color-text-muted: #5c6777;    /* labels, column headings, axis text */
   --color-text-faint: #8b95a3;    /* hints and small print */
   --color-total-rule: #1a2230;    /* lines above totals in the valuation table */
-  --color-accent: #1d4f91;        /* the one accent: main button, headline figure, typed-in numbers, present-value bars */
+  --color-accent: #1d4f91;        /* the one accent: main button, headline figure, typed-in numbers, links, present-value bars */
   --color-accent-hover: #163f75;  /* main button under the mouse */
   --color-accent-light: #7ea5d8;  /* lighter partner of the accent: free cash flow bars, years 1–5 segment */
-  --color-accent-wash: #e8eff8;   /* faint tint of the accent: base-case cell in the sensitivity table */
+  --color-accent-wash: #e8eff8;   /* faint tint of the accent: base-case cell in the sensitivity table, current row in the scenario comparison */
   --color-focus-ring: rgba(29, 79, 145, 0.22); /* glow around the box being typed in */
   --color-chart-grid: #e8ebef;    /* chart gridlines */
   --color-chart-zero: #b9c0ca;    /* the chart's zero line */
@@ -57,6 +57,8 @@
   --inputs-width: 340px;          /* inputs column on desktop */
   --unit-box-width: 44px;         /* the "$m" / "%" box inside an input */
   --stale-opacity: 0.4;           /* how faded results look once out of date */
+  --disabled-opacity: 0.45;       /* how faded a switched-off button looks */
+  --comparison-name-min-width: 80px; /* narrowest the scenario name column gets before the comparison table scrolls */
   --sensitivity-mark-width: 8px;  /* room kept after every sensitivity value (and heading) for a †, so digits line up */
   --sensitivity-mark-width-small: 6px; /* the same room on very small phones */
 
@@ -340,6 +342,162 @@ select:focus,
   background: var(--color-panel-alt);
 }
 
+/* The confirm button for deleting: the error colours, so it reads as a warning. */
+.btn-danger {
+  color: var(--color-error);
+  background: var(--color-panel);
+  border-color: var(--color-error-border);
+}
+
+.btn-danger:hover {
+  background: var(--color-error-bg);
+}
+
+.btn:disabled {
+  opacity: var(--disabled-opacity);
+  cursor: default;
+}
+
+.btn-secondary:disabled:hover {
+  background: var(--color-panel);
+}
+
+/* A button that looks like a link: scenario names in the comparison table. */
+.link-button {
+  padding: 0;
+  font: inherit;
+  color: var(--color-accent);
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.link-button:hover {
+  text-decoration: underline;
+}
+
+.link-button:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* ---------- Scenarios: the picker above the inputs ---------- */
+
+.scenario-bar {
+  padding: var(--space-4) var(--space-5);
+  border-bottom: var(--line-thin) solid var(--color-border);
+}
+
+.scenario-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.scenario-unsaved {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.scenario-unsaved-dot {
+  color: var(--color-accent);
+}
+
+.scenario-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+}
+
+.scenario-actions .btn {
+  flex: 1 1 auto;
+  padding: var(--space-2);
+}
+
+/* The questions asked on the page: a name, "delete?" and "discard and switch?".
+   (These rules also cancel the main form's padding for the small name form.) */
+.scenario-prompt {
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  background: var(--color-panel-alt);
+  border: var(--line-thin) solid var(--color-border);
+  border-radius: var(--radius-control);
+}
+
+.scenario-prompt p {
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.prompt-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.prompt-row .btn {
+  flex: none;
+  padding: var(--space-2) var(--space-3);
+}
+
+/* The name box takes the full width, with its buttons on the line below. */
+.prompt-row input {
+  flex: 1 1 100%;
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-text);
+  background: var(--color-panel);
+  border: var(--line-thin) solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+}
+
+.prompt-row input:focus {
+  outline: 0;
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 var(--focus-ring-width) var(--color-focus-ring);
+}
+
+.scenario-message {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.scenario-message.is-error {
+  color: var(--color-error);
+}
+
+.scenario-message p {
+  margin: var(--space-2) 0 0;
+  overflow-wrap: anywhere;
+}
+
+.scenario-note {
+  margin-top: var(--space-2);
+}
+
+.scenario-compare {
+  margin: var(--space-2) 0 0;
+  font-size: var(--font-size-sm);
+}
+
+.scenario-compare a {
+  color: var(--color-accent);
+  text-decoration: none;
+}
+
+.scenario-compare a:hover {
+  text-decoration: underline;
+}
+
+/* The comparison heading can take focus after the jump, but shouldn't show a box. */
+#comparison-title:focus {
+  outline: none;
+}
+
 /* ---------- Messages above the results ---------- */
 
 .error-box {
@@ -564,6 +722,53 @@ select:focus,
   border: var(--line-thin) solid var(--color-border-strong);
 }
 
+/* ---------- Scenario comparison table ---------- */
+
+.comparison-empty {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+/* Room either side of the table for the current row's highlight to spill into. */
+.comparison-wrap {
+  margin: 0 calc(-1 * var(--space-2));
+  padding: 0 var(--space-2);
+}
+
+.comparison-table tbody th {
+  min-width: var(--comparison-name-min-width);
+  overflow-wrap: anywhere; /* a very long name wraps instead of stretching the table */
+}
+
+/* The scenario on screen: a tinted row that spills slightly past the text. */
+.comparison-table tr.is-current > * {
+  background: var(--color-accent-wash);
+}
+
+.comparison-table tr.is-current > :first-child {
+  box-shadow: calc(-1 * var(--space-2)) 0 0 var(--color-accent-wash);
+}
+
+.comparison-table tr.is-current > :last-child {
+  box-shadow: var(--space-2) 0 0 var(--color-accent-wash);
+}
+
+.comparison-table tr.is-current .link-button {
+  font-weight: var(--font-weight-bold);
+}
+
+/* The two rates under the name. Only shown on a phone, where their columns are hidden. */
+.comparison-rates-inline {
+  display: none;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.comparison-rates-inline span {
+  white-space: nowrap;
+}
+
 /* ---------- Charts ---------- */
 
 .legend {
@@ -753,6 +958,7 @@ select:focus,
 
 @media (max-width: 560px) {
   .panel-head,
+  .scenario-bar,
   form {
     padding-left: var(--space-4);
     padding-right: var(--space-4);
@@ -799,9 +1005,35 @@ select:focus,
     padding-left: var(--space-1);
     padding-right: 0;
   }
+
+  /* The comparison table drops from six columns to four on a phone: the two
+     rates move under each scenario's name. */
+  .comparison-table .comparison-rate {
+    display: none;
+  }
+
+  .comparison-rates-inline {
+    display: block;
+  }
+
+  .data-table.comparison-table thead th {
+    font-size: var(--font-size-xs);
+  }
+
+  /* Number columns take only the width they need; the name column gets the rest. */
+  .comparison-table td,
+  .comparison-table thead th:not(:first-child) {
+    width: 1%;
+  }
 }
 
 @media (max-width: 400px) {
+  /* The four scenario buttons sit in two neat rows of two. */
+  .scenario-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .sensitivity-table {
     --sensitivity-mark-width: var(--sensitivity-mark-width-small);
   }
@@ -834,7 +1066,12 @@ select:focus,
   }
 
   .actions,
-  .stale-notice {
+  .stale-notice,
+  .scenario-actions,
+  .scenario-prompt,
+  .scenario-message,
+  .scenario-compare,
+  .scenario-note {
     display: none !important;
   }
 }

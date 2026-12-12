@@ -20,7 +20,56 @@
     <section class="panel" aria-labelledby="inputs-title">
       <div class="panel-head">
         <h2 class="panel-title" id="inputs-title">Assumptions</h2>
-        <p class="panel-note">Example Industrials plc: illustrative figures. Replace them with your own.</p>
+        <p class="panel-note">Example Industrials plc is an illustrative example. Replace its figures with your own.</p>
+      </div>
+
+      <!-- Saved sets of inputs. app.js connects this to the scenario store (scenarios.js). -->
+      <div class="scenario-bar" id="scenario-bar">
+        <div class="scenario-head">
+          <label for="scenario-select">Scenario</label>
+          <span class="scenario-unsaved" id="scenario-unsaved" hidden><span class="scenario-unsaved-dot" aria-hidden="true">●</span> Unsaved changes</span>
+        </div>
+        <select id="scenario-select">
+          <option value="example">Example Industrials plc (built-in)</option>
+        </select>
+
+        <div class="scenario-actions">
+          <button type="button" class="btn btn-secondary" id="scenario-save-new">Save as new</button>
+          <button type="button" class="btn btn-secondary" id="scenario-update">Update</button>
+          <button type="button" class="btn btn-secondary" id="scenario-rename">Rename</button>
+          <button type="button" class="btn btn-secondary" id="scenario-delete">Delete</button>
+        </div>
+
+        <!-- Only one of these three questions is shown at a time. -->
+        <form class="scenario-prompt" id="scenario-name-form" novalidate autocomplete="off" hidden>
+          <label for="scenario-name" id="scenario-name-label">Name for the new scenario</label>
+          <div class="prompt-row">
+            <input id="scenario-name" type="text" spellcheck="false">
+            <button type="submit" class="btn btn-primary" id="scenario-name-submit">Save</button>
+            <button type="button" class="btn btn-secondary" id="scenario-name-cancel">Cancel</button>
+          </div>
+        </form>
+
+        <div class="scenario-prompt" id="scenario-delete-confirm" role="group" aria-labelledby="scenario-delete-text" hidden>
+          <p id="scenario-delete-text"></p>
+          <div class="prompt-row">
+            <button type="button" class="btn btn-danger" id="scenario-delete-yes">Delete</button>
+            <button type="button" class="btn btn-secondary" id="scenario-delete-cancel">Cancel</button>
+          </div>
+        </div>
+
+        <div class="scenario-prompt" id="scenario-switch-confirm" role="group" aria-labelledby="scenario-switch-text" hidden>
+          <p id="scenario-switch-text"></p>
+          <div class="prompt-row">
+            <button type="button" class="btn btn-primary" id="scenario-switch-discard">Discard and switch</button>
+            <button type="button" class="btn btn-secondary" id="scenario-switch-keep">Keep editing</button>
+          </div>
+        </div>
+
+        <div class="scenario-message" id="scenario-message" role="status" aria-live="polite"></div>
+        <p class="scenario-compare"><a href="#comparison-title" id="scenario-compare-link">Compare scenarios ↓</a></p>
+        <p class="hint scenario-note" id="scenario-note">Scenarios are saved in this browser, on this device only.</p>
+        <p class="hint scenario-note" id="scenario-problem" hidden></p>
       </div>
 
       <form id="dcf-form" novalidate autocomplete="off">
@@ -247,6 +296,33 @@
           </ul>
         </section>
 
+        <section class="result-section" aria-labelledby="comparison-title">
+          <h3 class="section-title" id="comparison-title" tabindex="-1">Scenario comparison <span class="section-unit">in millions, except per share</span></h3>
+          <p class="comparison-empty" id="comparison-empty">No saved scenarios yet. Use <strong>Save as new</strong> to keep the current inputs.</p>
+          <!-- app.js adds one row per saved scenario, each valued by the engine. -->
+          <div id="comparison-content" hidden>
+            <div class="table-wrap comparison-wrap">
+              <table class="data-table comparison-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Scenario</th>
+                    <th scope="col" class="comparison-rate">Discount rate</th>
+                    <th scope="col" class="comparison-rate">Terminal growth</th>
+                    <th scope="col">Enterprise value</th>
+                    <th scope="col">Equity value</th>
+                    <th scope="col">Value per&nbsp;share</th>
+                  </tr>
+                </thead>
+                <tbody id="comparison-rows"></tbody>
+              </table>
+            </div>
+            <ul class="table-notes">
+              <li><span class="key-base" aria-hidden="true"></span>Highlighted: the scenario on screen.</li>
+              <li>Figures are for each scenario as saved, in its own currency. Select a name to load it.</li>
+            </ul>
+          </div>
+        </section>
+
         <section class="result-section" aria-labelledby="cash-flow-chart-title">
           <h3 class="section-title" id="cash-flow-chart-title">Free cash flow and its present value <span class="section-unit">in millions</span></h3>
           <ul class="legend">
@@ -286,9 +362,10 @@
     </section>
   </main>
 
-  <!-- Order matters: the engine and conversions must load before app.js uses them. -->
+  <!-- Order matters: each file uses the ones above it, and app.js uses them all. -->
   <script src="src/dcf-engine.js"></script>
   <script src="src/conversions.js"></script>
+  <script src="src/scenarios.js"></script>
   <script src="src/app.js"></script>
 </body>
 </html>
