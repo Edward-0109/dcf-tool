@@ -71,9 +71,14 @@
   const FORMAT = {
     millions: "#,##0.0_);(#,##0.0)",  // 2,603.7 and (350.0) for negatives
     factor: "0.0000",                 // 0.9174
+    years: "0.0",                     // 4.5
     percent1: "0.0%_);(0.0%)",        // 9.0%
     percent2: "0.00%_);(0.00%)",      // 2.25%
+    multiple: "0.0\"×\"_);(0.0\"×\")", // 14.5×
   };
+
+  const EXIT_MULTIPLE = "exitMultiple"; // the engine's name for the exit-multiple method
+  const EXIT_MULTIPLE_LABEL = "Exit multiple (× year-5 FCF)";
 
   const LAST_COLUMN = 6; // the DCF sheet runs from column A to column G
 
@@ -111,6 +116,12 @@
     return { value: value, style: { color: COLOR.input, numFmt: numFmt } };
   }
 
+  // A choice made in the inputs, such as "Mid-year": blue like typed numbers.
+  // It may run into the empty cells on its right, so it doesn't widen the year columns.
+  function choice(value) {
+    return spill(value, { color: COLOR.input });
+  }
+
   function figure(value, numFmt, extra) {
     return { value: value, style: Object.assign({ numFmt: numFmt }, extra) };
   }
@@ -136,26 +147,38 @@
 
   // ---------- The DCF sheet ----------
 
-  function assumptionRows(form) {
-    const typed = DcfConversions.parseNumber;
-    const percent = DcfConversions.parsePercent;
+  // The inputs, top to bottom. One margin for every year is listed here; five
+  // yearly margins go in the forecast instead, across the years. Only the
+  // terminal value input the chosen method uses is shown.
+  function assumptionRows(inputs, result) {
+    const exit = result.terminalMethod === EXIT_MULTIPLE;
     const rows = [sectionBar("Assumptions", LAST_COLUMN)];
-    [
-      ["Current revenue", typed(form.currentRevenue), null],
-      ["Free cash flow margin", percent(form.fcfMargin), "percent"],
-      ["Discount rate (WACC)", percent(form.discountRate), "percent"],
-      ["Terminal growth rate", percent(form.terminalGrowthRate), "percent"],
-      ["Net debt", typed(form.netDebt), null],
-      ["Shares outstanding (millions)", typed(form.sharesOutstanding), null],
-    ].forEach(function (item) {
-      const numFmt = item[2] === "percent" ? percentFormat(item[1]) : FORMAT.millions;
-      rows.push([text(item[0], { indent: 1 }), input(item[1], numFmt)]);
-    });
+    function numberRow(label, value, numFmt) {
+      rows.push([text(label, { indent: 1 }), input(value, numFmt)]);
+    }
+    function choiceRow(label, value) {
+      rows.push([text(label, { indent: 1 }), choice(value)]);
+    }
+
+    numberRow("Current revenue", inputs.currentRevenue, FORMAT.millions);
+    if (inputs.fcfMargins === undefined) {
+      numberRow("Free cash flow margin", inputs.fcfMargin, percentFormat(inputs.fcfMargin));
+    }
+    numberRow("Discount rate (WACC)", inputs.discountRate, percentFormat(inputs.discountRate));
+    choiceRow("Cash flow timing", result.midYear ? "Mid-year" : "End of year");
+    choiceRow("Terminal value method", exit ? "Exit multiple" : "Growing perpetuity");
+    if (exit) {
+      numberRow(EXIT_MULTIPLE_LABEL, inputs.exitMultiple, FORMAT.multiple);
+    } else {
+      numberRow("Terminal growth rate", inputs.terminalGrowthRate, percentFormat(inputs.terminalGrowthRate));
+    }
+    numberRow("Net debt", inputs.netDebt, FORMAT.millions);
+    numberRow("Shares outstanding (millions)", inputs.sharesOutstanding, FORMAT.millions);
     return rows;
   }
 
   // Years run across the top, as in an analyst's model.
-  function forecastRows(form, result) {
+  function forecastRows(inputs, result) {
     const header = [text("", { borderBottom: "thin" })];
     for (let i = 0; i < YEARS; i++) {
       header.push(text("Year " + (i + 1), { bold: true, align: "right", borderBottom: "thin" }));
@@ -164,19 +187,28 @@
     function line(label, values, makeCell) {
       return [text(label, { indent: 1 })].concat(values.map(makeCell));
     }
-    const growth = form.revenueGrowthRates.map(DcfConversions.parsePercent);
+    function typedPercent(value) {
+      return input(value, percentFormat(value));
+    }
 
-    return [
+    const rows = [
       sectionBar("Five-year forecast", LAST_COLUMN),
       header,
-      line("Revenue growth", growth, function (value) {
-        return input(value, percentFormat(value));
-      }),
+      line("Revenue growth", inputs.revenueGrowthRates, typedPercent),
       line("Revenue", result.revenues, function (value) {
         return figure(value, FORMAT.millions);
       }),
+    ];
+    if (inputs.fcfMargins !== undefined) {
+      rows.push(line("Free cash flow margin", inputs.fcfMargins, typedPercent));
+    }
+    return rows.concat([
       line("Free cash flow", result.freeCashFlows, function (value) {
         return figure(value, FORMAT.millions);
+      }),
+      // 1 to 5 at the end of each year; 0.5 to 4.5 with mid-year discounting.
+      line("Discount period (years)", result.discountYears, function (value) {
+        return figure(value, FORMAT.years);
       }),
       line("Discount factor", result.discountFactors, function (value) {
         return figure(value, FORMAT.factor);
@@ -184,14 +216,25 @@
       line("Present value of free cash flow", result.presentValues, function (value) {
         return figure(value, FORMAT.millions, { bold: true });
       }),
-    ];
+    ]);
   }
 
   // Laid out to add down: net debt is negative, net cash positive.
   function valuationRows(result, inputs, currency) {
     const total = { bold: true, borderTop: "thin" };
     const memo = { italic: true, color: COLOR.muted };
+    const memoLabel = Object.assign({ indent: 1 }, memo);
     const enterprise = result.enterpriseValue;
+
+    // A growing perpetuity with mid-year discounting is valued at year 4.5.
+    const terminalLabel = result.terminalDiscountYear === YEARS
+      ? "Terminal value at end of year " + YEARS
+      : "Terminal value at year " + result.terminalDiscountYear;
+    // The other method's equivalent, as a cross-check.
+    const crossCheck = result.terminalMethod === EXIT_MULTIPLE
+      ? [text("Implied terminal growth rate", memoLabel), figure(result.impliedTerminalGrowthRate, FORMAT.percent2, memo)]
+      : [text("Implied exit multiple (× year-5 FCF)", memoLabel), figure(result.impliedExitMultiple, FORMAT.multiple, memo)];
+
     return [
       sectionBar("Valuation", LAST_COLUMN),
       [text("Present value of years 1-5", { indent: 1 }), figure(sum(result.presentValues), FORMAT.millions)],
@@ -208,26 +251,30 @@
         figure(result.valuePerShare, perShareFormat(currency), { bold: true, borderTop: "thin", borderBottom: "double" }),
       ],
       [],
-      [text("Terminal value at end of year 5", Object.assign({ indent: 1 }, memo)), figure(result.terminalValue, FORMAT.millions, memo)],
+      [text(terminalLabel, memoLabel), figure(result.terminalValue, FORMAT.millions, memo)],
       [
-        text("Terminal value as % of enterprise value", Object.assign({ indent: 1 }, memo)),
+        text("Terminal value as % of enterprise value", memoLabel),
         figure(enterprise > 0 ? result.presentValueOfTerminalValue / enterprise : null, FORMAT.percent1, memo),
       ],
+      crossCheck,
     ];
   }
 
-  // Value per share for each pair of rates. The base case (centre) is shaded;
+  // Value per share for each pair of discount rate (rows) and terminal growth
+  // rate or exit multiple (columns). The base case (centre) is shaded;
   // unreliable values are grey italics; impossible ones show "n.m.".
   function sensitivityRows(inputs, currency) {
     const table = DcfEngine.sensitivityTable(inputs);
+    const exit = table.terminalMethod === EXIT_MULTIPLE;
+    const columns = exit ? table.exitMultiples : table.terminalGrowthRates;
     const centre = 2;
     const perShare = perShareFormat(currency);
 
     const axis = [text("")];
-    axis.push(spill("Terminal growth rate", { italic: true, color: COLOR.muted }));
+    axis.push(spill(exit ? EXIT_MULTIPLE_LABEL : "Terminal growth rate", { italic: true, color: COLOR.muted }));
     const header = [text("Discount rate (WACC)", { bold: true, borderBottom: "thin" })];
-    table.terminalGrowthRates.forEach(function (rate, column) {
-      header.push(figure(rate, percentFormat(rate), {
+    columns.forEach(function (value, column) {
+      header.push(figure(value, exit ? FORMAT.multiple : percentFormat(value), {
         bold: true, align: "right", borderBottom: "thin", fill: column === centre ? COLOR.highlight : undefined,
       }));
     });
@@ -253,6 +300,13 @@
     });
 
     const note = { italic: true, color: COLOR.muted };
+    if (exit) {
+      // No grey italics here: those are about growth being close to the discount rate.
+      return rows.concat([
+        [spill("Shaded: the base case, using the assumptions above.", note)],
+        [spill("n.m. = not meaningful: an exit multiple of zero or below.", note)],
+      ]);
+    }
     return rows.concat([
       [spill("Shaded: the base case, using the assumptions above.", note)],
       [spill("Grey italics: discount rate less than 1 point above terminal growth, so the value swings wildly.", note)],
@@ -262,8 +316,11 @@
 
   // ---------- The Scenarios sheet ----------
 
+  // One row per saved scenario. The columns added in stage 6 (exit multiple and
+  // cash flow timing) go on the right, so the earlier columns stay where they were.
   function scenarioRows(savedScenarios, currentName) {
-    const headings = ["Scenario", "Currency", "Discount rate", "Terminal growth", "Enterprise value", "Equity value", "Value per share"];
+    const headings = ["Scenario", "Currency", "Discount rate", "Terminal growth", "Enterprise value", "Equity value",
+      "Value per share", "Exit multiple", "Cash flow timing"];
     const header = headings.map(function (heading, c) {
       return text(heading, { bold: true, align: c === 0 ? "left" : "right", borderBottom: "thin" });
     });
@@ -281,14 +338,22 @@
       const value = function (number, numFmt) {
         return result.ok ? figure(number, numFmt, mark) : text("n.m.", Object.assign({ align: "right", color: COLOR.muted }, mark));
       };
+      const typed = function (number, numFmt) {
+        return { value: number, style: Object.assign({ color: COLOR.input, numFmt: numFmt }, mark) };
+      };
+      // A dash for the terminal value input the scenario's method doesn't use.
+      const notUsed = text("–", Object.assign({ align: "right", color: COLOR.muted }, mark));
+      const exit = inputs.terminalMethod === EXIT_MULTIPLE;
       rows.push([
         text(scenario.name, mark),
         text(scenario.currency, Object.assign({ align: "right" }, mark)),
-        { value: inputs.discountRate, style: Object.assign({ color: COLOR.input, numFmt: percentFormat(inputs.discountRate) }, mark) },
-        { value: inputs.terminalGrowthRate, style: Object.assign({ color: COLOR.input, numFmt: percentFormat(inputs.terminalGrowthRate) }, mark) },
+        typed(inputs.discountRate, percentFormat(inputs.discountRate)),
+        exit ? notUsed : typed(inputs.terminalGrowthRate, percentFormat(inputs.terminalGrowthRate)),
         value(result.enterpriseValue, FORMAT.millions),
         value(result.equityValue, FORMAT.millions),
         value(result.valuePerShare, perShareFormat(scenario.currency)),
+        exit ? typed(inputs.exitMultiple, FORMAT.multiple) : notUsed,
+        text(inputs.midYear === true ? "Mid-year" : "End of year", Object.assign({ align: "right", color: COLOR.input }, mark)),
       ]);
     });
     return rows;
@@ -297,7 +362,8 @@
   // ---------- The workbook ----------
 
   // The valuation as an Excel workbook, formatted like an analyst's model.
-  //   form:     the text in every box, exactly as typed (as app.js reads it)
+  //   form:     the text in every box, exactly as typed (as app.js reads it),
+  //             with or without the boxes added in stage 6
   //   currency: "$", "£" or "€"
   //   options:  { scenarioName, savedScenarios, date }
   //             scenarioName may be null when the inputs aren't a saved scenario.
@@ -317,8 +383,8 @@
     const units = currency + " in millions, except per-share values and rates. Prepared " + longDate(date) + ".";
 
     const dcfRows = titleBlock("DCF valuation", name || "Unsaved inputs", units).concat(
-      assumptionRows(form), [[]],
-      forecastRows(form, result), [[]],
+      assumptionRows(inputs, result), [[]],
+      forecastRows(inputs, result), [[]],
       valuationRows(result, inputs, currency), [[]],
       sensitivityRows(inputs, currency)
     );

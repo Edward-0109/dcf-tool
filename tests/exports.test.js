@@ -404,3 +404,177 @@ test("E14. Exports work when loaded like plain <script> tags, after the engine, 
   assert.equal(result.fileName, "dcf-valuation-2026-12-12.xlsx");
   assert.ok(unzip(result.bytes)["xl/worksheets/sheet1.xml"]);
 });
+
+// ---------- Stage 6: yearly margins, exit multiple, mid-year ----------
+
+// The boxes' text with every box added in stage 6. Each test changes only what it tests.
+function stage6Form(changes) {
+  return {
+    currentRevenue: "1,250.0",
+    revenueGrowthRates: ["8.0", "7.0", "6.0", "5.0", "4.0"],
+    fcfMargins: ["11.0", "11.5", "12.0", "12.5", "13.0"],
+    discountRate: "9.0",
+    midYear: true,
+    terminalMethod: "exitMultiple",
+    terminalGrowthRate: "2.0",
+    exitMultiple: "14.5",
+    netDebt: "350.0",
+    sharesOutstanding: "120.0",
+    ...changes,
+  };
+}
+
+const MULTIPLE_FORMAT = "0.0\"×\"_);(0.0\"×\")";
+
+// Every text label in column A, top to bottom.
+function labelsIn(sheet) {
+  return Object.keys(sheet.cells)
+    .filter((ref) => /^A\d+$/.test(ref) && typeof sheet.cells[ref].value === "string")
+    .map((ref) => sheet.cells[ref].value);
+}
+
+test("E15. Yearly margins run across the forecast in blue, in place of the single margin", () => {
+  const form = stage6Form();
+  const { dcf } = workbookFor(form);
+  const result = DcfEngine.calculateDcf(DcfConversions.toEngineInputs(form));
+
+  assert.equal(labelsIn(dcf).filter((label) => label === "Free cash flow margin").length, 1);
+  const margins = dcf.rowOf("Free cash flow margin");
+  assert.ok(margins > dcf.rowOf("Five-year forecast"), "the margin row is in the forecast");
+  assert.equal(margins, dcf.rowOf("Revenue") + 1);
+  assert.deepEqual(COLUMNS.map((c) => dcf.cell(c + margins).value), [0.11, 0.115, 0.12, 0.125, 0.13]);
+  COLUMNS.forEach((c) => {
+    assert.equal(dcf.cell(c + margins).style.color, "0000FF", "typed in, so blue");
+    assert.equal(dcf.cell(c + margins).style.numFmt, "0.0%_);(0.0%)");
+  });
+  const fcf = dcf.rowOf("Free cash flow");
+  assert.deepEqual(COLUMNS.map((c) => dcf.cell(c + fcf).value), result.freeCashFlows);
+});
+
+test("E16. Cash flow timing and each year's discount period are shown; mid-year moves a growing perpetuity to year 4.5", () => {
+  const form = stage6Form({ terminalMethod: "growth" });
+  const { dcf } = workbookFor(form);
+  const result = DcfEngine.calculateDcf(DcfConversions.toEngineInputs(form));
+
+  const timing = dcf.cell("B" + dcf.rowOf("Cash flow timing"));
+  assert.equal(timing.value, "Mid-year");
+  assert.equal(timing.style.color, "0000FF");
+  const periods = dcf.rowOf("Discount period (years)");
+  assert.deepEqual(COLUMNS.map((c) => dcf.cell(c + periods).value), [0.5, 1.5, 2.5, 3.5, 4.5]);
+  assert.equal(dcf.cell("B" + periods).style.numFmt, "0.0");
+  const factors = dcf.rowOf("Discount factor");
+  assert.deepEqual(COLUMNS.map((c) => dcf.cell(c + factors).value), result.discountFactors);
+  assert.equal(dcf.cell("B" + dcf.rowOf("Terminal value at year 4.5")).value, result.terminalValue);
+
+  // A form from before stage 6: the year end, as always.
+  const older = workbookFor().dcf;
+  assert.equal(older.cell("B" + older.rowOf("Cash flow timing")).value, "End of year");
+  assert.equal(older.cell("B" + older.rowOf("Terminal value method")).value, "Growing perpetuity");
+  const olderPeriods = older.rowOf("Discount period (years)");
+  assert.deepEqual(COLUMNS.map((c) => older.cell(c + olderPeriods).value), [1, 2, 3, 4, 5]);
+  assert.ok(older.rowOf("Terminal value at end of year 5"));
+});
+
+test("E17. With an exit multiple, the assumptions, cross-check and sensitivity grid all use the multiple", () => {
+  const form = stage6Form();
+  const { dcf } = workbookFor(form);
+  const inputs = DcfConversions.toEngineInputs(form);
+  const result = DcfEngine.calculateDcf(inputs);
+  const table = DcfEngine.sensitivityTable(inputs);
+  const labels = labelsIn(dcf);
+
+  assert.equal(dcf.cell("B" + dcf.rowOf("Terminal value method")).value, "Exit multiple");
+  const multiple = dcf.cell("B" + dcf.rowOf("Exit multiple (× year-5 FCF)"));
+  assert.equal(multiple.value, 14.5);
+  assert.equal(multiple.style.numFmt, MULTIPLE_FORMAT);
+  assert.equal(multiple.style.color, "0000FF");
+  assert.ok(!labels.includes("Terminal growth rate"), "terminal growth isn't used, so isn't shown");
+
+  // A sale on the last day of year 5, even with mid-year discounting.
+  assert.equal(dcf.cell("B" + dcf.rowOf("Terminal value at end of year 5")).value, result.terminalValue);
+  const implied = dcf.cell("B" + dcf.rowOf("Implied terminal growth rate"));
+  assert.equal(implied.value, result.impliedTerminalGrowthRate);
+  assert.equal(implied.style.numFmt, "0.00%_);(0.00%)");
+  assert.equal(dcf.cell("B" + dcf.rowOf("Value per share")).value, result.valuePerShare);
+
+  // The grid: discount rates down the side, exit multiples across the top.
+  const headerRow = Object.keys(dcf.cells)
+    .filter((ref) => /^A\d+$/.test(ref) && dcf.cells[ref].value === "Discount rate (WACC)")
+    .map((ref) => Number(ref.slice(1)))
+    .pop();
+  assert.equal(dcf.cell("B" + (headerRow - 1)).value, "Exit multiple (× year-5 FCF)");
+  assert.deepEqual(COLUMNS.map((c) => dcf.cell(c + headerRow).value), [12.5, 13.5, 14.5, 15.5, 16.5]);
+  assert.deepEqual(COLUMNS.map((c) => dcf.cell(c + headerRow).value), table.exitMultiples);
+  assert.equal(dcf.cell("B" + headerRow).style.numFmt, MULTIPLE_FORMAT);
+  table.grid.forEach((cells, r) => {
+    cells.forEach((cell, c) => {
+      assert.equal(dcf.cell(COLUMNS[c] + (headerRow + 1 + r)).value, cell.valuePerShare);
+    });
+  });
+  const centre = dcf.cell("D" + (headerRow + 3));
+  assert.equal(centre.value, result.valuePerShare);
+  assert.equal(centre.style.fill, "E8EFF8");
+  assert.ok(!labels.some((label) => label.startsWith("Grey italics")), "no unreliable note for multiples");
+});
+
+test("E18. With a growing perpetuity, the equivalent exit multiple is shown as a cross-check", () => {
+  const { dcf } = workbookFor();
+  const result = DcfEngine.calculateDcf(DcfConversions.toEngineInputs(exampleForm()));
+  const implied = dcf.cell("B" + dcf.rowOf("Implied exit multiple (× year-5 FCF)"));
+  assert.equal(implied.value, result.impliedExitMultiple);
+  assert.equal(implied.style.numFmt, MULTIPLE_FORMAT);
+  assert.equal(implied.style.italic, true);
+  assert.ok(!labelsIn(dcf).includes("Implied terminal growth rate"));
+});
+
+test("E19. The Scenarios sheet adds exit multiple and timing columns on the right, with a dash for what isn't used", () => {
+  const store = newStore();
+  store.saveNew("Base case", exampleForm(), "$");
+  store.saveNew("Exit case", stage6Form(), "£");
+  const { scenarios } = workbookFor(exampleForm(), { savedScenarios: store.list(), scenarioName: "Exit case" });
+
+  const header = scenarios.rowOf("Scenario");
+  assert.equal(scenarios.cell("H" + header).value, "Exit multiple");
+  assert.equal(scenarios.cell("I" + header).value, "Cash flow timing");
+
+  const exitRow = scenarios.rowOf("Exit case");
+  const result = DcfEngine.calculateDcf(DcfConversions.toEngineInputs(stage6Form()));
+  assert.equal(scenarios.cell("D" + exitRow).value, "–");
+  assert.equal(scenarios.cell("E" + exitRow).value, result.enterpriseValue);
+  assert.equal(scenarios.cell("G" + exitRow).value, result.valuePerShare);
+  assert.equal(scenarios.cell("H" + exitRow).value, 14.5);
+  assert.equal(scenarios.cell("H" + exitRow).style.numFmt, MULTIPLE_FORMAT);
+  assert.equal(scenarios.cell("I" + exitRow).value, "Mid-year");
+  assert.equal(scenarios.cell("I" + exitRow).style.fill, "E8EFF8", "the current scenario is highlighted across");
+
+  const baseRow = scenarios.rowOf("Base case");
+  assert.equal(scenarios.cell("D" + baseRow).value, 0.02);
+  assert.equal(scenarios.cell("H" + baseRow).value, "–");
+  assert.equal(scenarios.cell("I" + baseRow).value, "End of year");
+});
+
+test("E20. Backups carry stage 6 scenarios alongside older ones, and restore them exactly", () => {
+  const store = newStore();
+  store.saveNew("Base case", exampleForm(), "$");
+  store.saveNew("Exit case", stage6Form(), "€");
+  const backup = DcfExports.buildScenarioBackup(store.list(), DATE);
+  assert.equal(JSON.parse(backup.text).version, 1);
+
+  const fresh = newStore();
+  const result = DcfExports.restoreScenarioBackup(fresh, backup.text);
+  assert.deepEqual(result.restored, ["Base case", "Exit case"]);
+  assert.deepEqual(fresh.list(), store.list());
+  assert.deepEqual(fresh.get("Exit case").inputs, stage6Form());
+  assert.deepEqual(fresh.get("Base case").inputs, exampleForm());
+});
+
+test("E21. Column A is still wide enough for every label in a stage 6 workbook", () => {
+  for (const form of [stage6Form(), stage6Form({ terminalMethod: "growth" })]) {
+    const { dcf } = workbookFor(form);
+    const longest = Math.max(...Object.keys(dcf.cells)
+      .filter((ref) => /^A\d+$/.test(ref) && typeof dcf.cells[ref].value === "string" && !dcf.cells[ref].style.fill)
+      .filter((ref) => Number(ref.slice(1)) > 3 && !/^(Shaded|Grey|n\.m\.)/.test(dcf.cells[ref].value))
+      .map((ref) => dcf.cells[ref].value.length));
+    assert.ok(dcf.widths[1] >= longest, `column A is ${dcf.widths[1]} wide but needs ${longest}`);
+  }
+});

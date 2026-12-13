@@ -29,11 +29,32 @@
   const MAX_NAME_LENGTH = 60;
   const CURRENCIES = ["$", "£", "€"];
 
-  // The text boxes a scenario remembers: six single boxes and five growth rates.
-  const SINGLE_BOXES = [
-    "currentRevenue", "fcfMargin", "discountRate", "terminalGrowthRate", "netDebt", "sharesOutstanding",
-  ];
-  const GROWTH_YEARS = 5;
+  // The boxes a scenario remembers. Every scenario has these five single boxes
+  // and five growth rates, all as typed text...
+  const REQUIRED_BOXES = ["currentRevenue", "discountRate", "terminalGrowthRate", "netDebt", "sharesOutstanding"];
+  const YEARS = 5;
+
+  // ...and its margin, either as one box (fcfMargin, as saved before stage 6) or
+  // five yearly boxes (fcfMargins). Stage 6 also added the exit multiple and two
+  // settings, which older scenarios don't have. Each optional box is listed with
+  // a check of what it must hold when it's there.
+  const OPTIONAL_BOXES = {
+    fcfMargin: isText,
+    fcfMargins: isFiveTexts,
+    exitMultiple: isText,
+    terminalMethod: isText,  // "growth" or "exitMultiple"; the engine checks which
+    midYear: function (value) {
+      return typeof value === "boolean";
+    },
+  };
+
+  function isText(value) {
+    return typeof value === "string";
+  }
+
+  function isFiveTexts(list) {
+    return Array.isArray(list) && list.length === YEARS && list.every(isText);
+  }
 
   const UNAVAILABLE_MESSAGE =
     "Saving scenarios isn't available in this browser (for example in some " +
@@ -47,29 +68,36 @@
 
   // ---------- Checking a scenario ----------
 
-  // True if `inputs` has the text of every box: six single boxes and five growth rates.
+  // True if `inputs` has the text of every required box, a margin (one or five),
+  // and any optional box it has holds the right kind of thing.
   function hasEveryBox(inputs) {
     return (
       inputs !== null &&
       typeof inputs === "object" &&
-      SINGLE_BOXES.every(function (key) {
-        return typeof inputs[key] === "string";
+      REQUIRED_BOXES.every(function (key) {
+        return isText(inputs[key]);
       }) &&
-      Array.isArray(inputs.revenueGrowthRates) &&
-      inputs.revenueGrowthRates.length === GROWTH_YEARS &&
-      inputs.revenueGrowthRates.every(function (text) {
-        return typeof text === "string";
+      isFiveTexts(inputs.revenueGrowthRates) &&
+      (inputs.fcfMargin !== undefined || inputs.fcfMargins !== undefined) &&
+      Object.keys(OPTIONAL_BOXES).every(function (key) {
+        return inputs[key] === undefined || OPTIONAL_BOXES[key](inputs[key]);
       })
     );
   }
 
   // A fresh copy of just the boxes, so nothing outside the store can change what's saved.
+  // Optional boxes are only copied when they're there, so an older scenario stays as it was.
   function copyInputs(inputs) {
     const copy = {};
-    SINGLE_BOXES.forEach(function (key) {
+    REQUIRED_BOXES.forEach(function (key) {
       copy[key] = inputs[key];
     });
     copy.revenueGrowthRates = inputs.revenueGrowthRates.slice();
+    Object.keys(OPTIONAL_BOXES).forEach(function (key) {
+      if (inputs[key] !== undefined) {
+        copy[key] = Array.isArray(inputs[key]) ? inputs[key].slice() : inputs[key];
+      }
+    });
     return copy;
   }
 

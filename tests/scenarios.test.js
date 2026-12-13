@@ -235,3 +235,72 @@ test("SC14. The store works when loaded like plain <script> tags, after the engi
   assert.equal(store.saveNew("Base case", exampleForm(), "$").ok, true);
   assert.equal(store.list().length, 1);
 });
+
+// ---------- Stage 6: yearly margins, exit multiple, mid-year ----------
+
+// The boxes' text with every box added in stage 6.
+function stage6Form(changes) {
+  return {
+    currentRevenue: "1,250.0",
+    revenueGrowthRates: ["8.0", "7.0", "6.0", "5.0", "4.0"],
+    fcfMargins: ["11.0", "11.5", "12.0", "12.5", "13.0"],
+    discountRate: "9.0",
+    midYear: true,
+    terminalMethod: "exitMultiple",
+    terminalGrowthRate: "2.0",
+    exitMultiple: "14.5",
+    netDebt: "350.0",
+    sharesOutstanding: "120.0",
+    ...changes,
+  };
+}
+
+test("SC15. A scenario with yearly margins, an exit multiple and mid-year on saves and loads back exactly", () => {
+  const { storage, store } = newStore();
+  assert.deepEqual(store.saveNew("Exit case", { ...stage6Form(), notes: "not a box" }, "€"), { ok: true });
+  assert.deepEqual(store.get("Exit case"), { name: "Exit case", currency: "€", inputs: stage6Form() });
+  assert.doesNotMatch(storage.getItem(STORAGE_KEY), /notes/);
+
+  // Survives a reload, and can't be changed from outside.
+  const loaded = DcfScenarios.createStore(storage).get("Exit case");
+  assert.deepEqual(loaded.inputs, stage6Form());
+  loaded.inputs.fcfMargins[0] = "99";
+  assert.deepEqual(store.get("Exit case").inputs, stage6Form());
+});
+
+test("SC16. Scenarios saved before stage 6 still open exactly as they were, next to newer ones", () => {
+  const { storage } = newStore();
+  // Written the way the tool saved scenarios before stage 6.
+  storage.setItem(STORAGE_KEY, JSON.stringify({
+    version: 1,
+    scenarios: [{ name: "Old base case", currency: "$", inputs: exampleForm() }],
+  }));
+
+  const store = DcfScenarios.createStore(storage);
+  assert.deepEqual(store.list(), [{ name: "Old base case", currency: "$", inputs: exampleForm() }]);
+  assert.equal(store.problem(), null);
+
+  assert.equal(store.saveNew("New exit case", stage6Form(), "$").ok, true);
+  assert.deepEqual(names(DcfScenarios.createStore(storage)), ["Old base case", "New exit case"]);
+  assert.deepEqual(store.get("Old base case").inputs, exampleForm());
+});
+
+test("SC17. Stage 6 boxes holding the wrong kind of thing are refused; invalid values get the engine's messages", () => {
+  const { store } = newStore();
+  const missingBoxes = ["Every input box needs to be included in a scenario."];
+
+  assert.deepEqual(store.saveNew("A", stage6Form({ midYear: "yes" }), "$").errors, missingBoxes);
+  assert.deepEqual(store.saveNew("B", stage6Form({ fcfMargins: ["11.0", "11.5"] }), "$").errors, missingBoxes);
+  assert.deepEqual(store.saveNew("C", stage6Form({ exitMultiple: 14.5 }), "$").errors, missingBoxes);
+  assert.deepEqual(store.saveNew("D", stage6Form({ fcfMargins: undefined }), "$").errors, missingBoxes);
+
+  const zeroMultiple = store.saveNew("E", stage6Form({ exitMultiple: "0" }), "$");
+  assert.equal(zeroMultiple.ok, false);
+  assert.match(zeroMultiple.errors[0], /exit multiple must be above zero/i);
+
+  const both = store.saveNew("F", stage6Form({ fcfMargin: "12.0" }), "$");
+  assert.deepEqual(both.errors, [
+    "Give either one free cash flow margin for every year or five yearly margins, not both.",
+  ]);
+  assert.deepEqual(store.list(), []);
+});
