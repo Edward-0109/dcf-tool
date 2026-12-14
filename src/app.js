@@ -17,6 +17,7 @@
   "use strict";
 
   const YEARS = 5;
+  const EXIT_MULTIPLE = "exitMultiple"; // the engine's name for the exit-multiple method
   const SVG_NS = "http://www.w3.org/2000/svg";
   const PHONE_LAYOUT = "(max-width: 900px)"; // same width as the breakpoint in styles.css
 
@@ -49,20 +50,38 @@
 
   // ---------- Reading the form ----------
 
-  // The text in every box, arranged in the same shape as the engine's inputs.
+  // The text in the five boxes of a row, such as growth1 to growth5.
+  function yearBoxes(prefix) {
+    return [1, 2, 3, 4, 5].map(function (year) {
+      return form.elements[prefix + year].value;
+    });
+  }
+
+  // The text in every box, plus the tick box and the method choice, arranged
+  // in the same shape as the engine's inputs. Both terminal value boxes are
+  // read, even the hidden one, so a scenario remembers what was typed in each.
   function readForm() {
     const fields = form.elements;
     return {
       currentRevenue: fields.currentRevenue.value,
-      revenueGrowthRates: [1, 2, 3, 4, 5].map(function (year) {
-        return fields["growth" + year].value;
-      }),
-      fcfMargin: fields.fcfMargin.value,
+      revenueGrowthRates: yearBoxes("growth"),
+      fcfMargins: yearBoxes("margin"),
       discountRate: fields.discountRate.value,
+      midYear: fields.midYear.checked,
+      terminalMethod: fields.terminalMethod.value, // the chosen round button
       terminalGrowthRate: fields.terminalGrowthRate.value,
+      exitMultiple: fields.exitMultiple.value,
       netDebt: fields.netDebt.value,
       sharesOutstanding: fields.sharesOutstanding.value,
     };
+  }
+
+  // Shows the box the chosen terminal value method uses, and hides the other.
+  // The hidden one keeps its text, so switching back loses nothing.
+  function showMethodBox() {
+    const exit = form.elements.terminalMethod.value === EXIT_MULTIPLE;
+    document.getElementById("terminal-growth-field").hidden = exit;
+    document.getElementById("exit-multiple-field").hidden = !exit;
   }
 
   // ---------- Formatting in the chosen currency ----------
@@ -101,6 +120,19 @@
     return formatPercent(value, rateDecimals([value])); // 9.0%, or 2.25%
   }
 
+  // The same for multiples: 1 decimal place (14.5×), or 2 if any needs it (14.25×).
+  function multipleDecimals(multiples) {
+    const needsTwo = multiples.some(function (value) {
+      const tenths = value * 10;
+      return Math.abs(tenths - Math.round(tenths)) > 1e-6;
+    });
+    return needsTwo ? 2 : 1;
+  }
+
+  function multiple(value) {
+    return DcfConversions.formatMultiple(value, multipleDecimals([value])); // 14.5×
+  }
+
   // "a 9.0%" but "an 8.0%", "an 11.0%" and "an 18.0%": numbers said starting
   // with a vowel sound (eight, eleven, eighteen, eighty) take "an".
   function withArticle(text) {
@@ -133,28 +165,57 @@
 
   // ---------- Headline and tables ----------
 
+  // "At a 9.0% discount rate and 2.0% terminal growth.", or with an exit
+  // multiple and mid-year discounting, "At a 9.0% discount rate and a 14.5×
+  // exit multiple, discounting mid-year."
   function fillHeadline(result, inputs) {
     setText("headline-value", perShare(result.valuePerShare));
+    const terminal = result.terminalMethod === EXIT_MULTIPLE
+      ? withArticle(multiple(inputs.exitMultiple)) + " exit multiple"
+      : percent(inputs.terminalGrowthRate) + " terminal growth";
     setText(
       "headline-context",
-      "At " + withArticle(percent(inputs.discountRate)) + " discount rate and " +
-        percent(inputs.terminalGrowthRate) + " terminal growth."
+      "At " + withArticle(percent(inputs.discountRate)) + " discount rate and " + terminal +
+        (result.midYear ? ", discounting mid-year." : ".")
     );
   }
 
   function fillForecastTable(result) {
     for (let i = 0; i < YEARS; i++) {
       const cells = forecastRows.rows[i].cells; // cell 0 is the year number
+      const margin = percent(result.fcfMargins[i]);
       cells[1].textContent = money(result.revenues[i]);
-      cells[2].textContent = money(result.freeCashFlows[i]);
-      cells[3].textContent = factor(result.discountFactors[i]);
-      cells[4].textContent = money(result.presentValues[i]);
+      cells[2].textContent = margin;
+
+      // On the smallest phones the margin column is hidden and the margin shows here instead.
+      const inline = document.createElement("span");
+      inline.className = "margin-inline";
+      inline.append(screenReaderText("Margin "), margin);
+      cells[3].replaceChildren(money(result.freeCashFlows[i]), inline);
+
+      cells[4].textContent = factor(result.discountFactors[i]);
+      cells[5].textContent = money(result.presentValues[i]);
     }
   }
 
   function fillValueTable(result, inputs) {
     setText("value-pv-forecast", money(sum(result.presentValues)));
+    // A growing perpetuity with mid-year discounting is valued at year 4.5.
+    setText(
+      "value-terminal-label",
+      result.terminalDiscountYear === YEARS
+        ? "Terminal value at end of year " + YEARS
+        : "Terminal value at year " + result.terminalDiscountYear
+    );
     setText("value-terminal", money(result.terminalValue));
+    // The other method's equivalent, as a cross-check.
+    if (result.terminalMethod === EXIT_MULTIPLE) {
+      setText("value-implied-label", "Implied terminal growth rate");
+      setText("value-implied", formatPercent(result.impliedTerminalGrowthRate, 2));
+    } else {
+      setText("value-implied-label", "Implied exit multiple");
+      setText("value-implied", DcfConversions.formatMultiple(result.impliedExitMultiple));
+    }
     setText("value-pv-terminal", money(result.presentValueOfTerminalValue));
     setText("value-ev", money(result.enterpriseValue));
     // Net debt is taken away; net cash (a negative number) is added.
@@ -203,18 +264,39 @@
   }
 
   // The 5 x 5 grid. All 25 values come from the engine; this only lays them out,
-  // with the base case (your inputs) in the centre.
+  // with the base case (your inputs) in the centre. The columns are terminal
+  // growth rates, or exit multiples when that method is chosen.
   function fillSensitivityTable(inputs) {
     const table = DcfEngine.sensitivityTable(inputs);
+    const exit = table.terminalMethod === EXIT_MULTIPLE;
     const centre = 2;
     setText("sensitivity-unit", "(" + symbol() + ")");
 
-    const growthDecimals = rateDecimals(table.terminalGrowthRates);
-    const growthHeaders = document.getElementById("sensitivity-growth-rates").cells;
-    table.terminalGrowthRates.forEach(function (rate, column) {
-      growthHeaders[column].textContent = formatPercent(rate, growthDecimals);
-      growthHeaders[column].classList.toggle("is-base", column === centre);
+    const columns = exit ? table.exitMultiples : table.terminalGrowthRates;
+    const columnText = exit
+      ? function (value) {
+        return DcfConversions.formatMultiple(value, multipleDecimals(columns));
+      }
+      : function (value) {
+        return formatPercent(value, rateDecimals(columns));
+      };
+    setText("sensitivity-axis-label", exit ? "Exit multiple" : "Terminal growth rate");
+    const columnHeaders = document.getElementById("sensitivity-column-values").cells;
+    columns.forEach(function (value, column) {
+      columnHeaders[column].textContent = columnText(value);
+      columnHeaders[column].classList.toggle("is-base", column === centre);
     });
+
+    // The † warning is about growth being close to the discount rate, so it
+    // never appears with exit multiples, and the table keeps no room for it.
+    document.getElementById("sensitivity-note-unreliable").hidden = exit;
+    document.getElementById("sensitivity-rows").closest("table").classList.toggle("is-exit-multiple", exit);
+    setText(
+      "sensitivity-note-invalid",
+      exit
+        ? "– Can't be calculated: an exit multiple of zero or below."
+        : "– Can't be calculated: terminal growth is at or above the discount rate."
+    );
 
     const discountDecimals = rateDecimals(table.discountRates);
     const rows = document.getElementById("sensitivity-rows").rows;
@@ -450,6 +532,33 @@
     );
   }
 
+  // ---------- Notes under the results ----------
+
+  // The first three notes describe the timing and terminal value method actually used.
+  function fillNotes(result, inputs) {
+    setText(
+      "note-timing",
+      result.midYear
+        ? "Cash flows are discounted from the middle of each year (mid-year discounting): 0.5 years for year 1, up to 4.5 years for year 5."
+        : "Cash flows are discounted from the end of each year."
+    );
+    if (result.terminalMethod === EXIT_MULTIPLE) {
+      setText(
+        "note-terminal",
+        "Terminal value assumes the business is sold at the end of year 5 for " +
+          multiple(inputs.exitMultiple) + " its year-5 free cash flow."
+      );
+      setText("note-implied", "Implied terminal growth rate: the growth rate forever that would give the same value, as a cross-check.");
+    } else {
+      setText(
+        "note-terminal",
+        "Terminal value uses the growing-perpetuity method on year 5 free cash flow" +
+          (result.midYear ? ", valued at year 4.5 because its cash also arrives mid-year." : ".")
+      );
+      setText("note-implied", "Implied exit multiple: the exit multiple that would give the same value, as a cross-check.");
+    }
+  }
+
   // ---------- Showing results or messages ----------
 
   function showResults(result, inputs) {
@@ -465,6 +574,7 @@
     fillSensitivityTable(inputs);
     drawCashFlowChart(result);
     drawValueSplit(result);
+    fillNotes(result, inputs);
 
     status.textContent = "Valuation updated. Value per share " + perShare(result.valuePerShare) + ".";
   }
@@ -537,9 +647,10 @@
   const comparisonContent = document.getElementById("comparison-content");
   const comparisonEmpty = document.getElementById("comparison-empty");
 
-  // The six single boxes, by name. (The five growth boxes are growth1 to growth5.)
-  const SINGLE_BOXES = [
-    "currentRevenue", "fcfMargin", "discountRate", "terminalGrowthRate", "netDebt", "sharesOutstanding",
+  // The single text boxes, by name. (The year boxes are growth1 to growth5 and
+  // margin1 to margin5; the tick box and method choice are filled separately.)
+  const TEXT_BOXES = [
+    "currentRevenue", "discountRate", "terminalGrowthRate", "exitMultiple", "netDebt", "sharesOutstanding",
   ];
   const UNAVAILABLE_NOTE =
     "Saving scenarios isn't available in this browser (for example in some " +
@@ -564,7 +675,16 @@
 
   // The built-in example is whatever is written into index.html.
   form.reset();
+  showMethodBox();
   const example = currentContents();
+
+  // A scenario's inputs with every box the page has. Scenarios saved before
+  // stage 6 get their one margin in all five years, the growing perpetuity,
+  // year-end discounting, and the example's exit multiple (unused by the growing
+  // perpetuity), so they mean exactly what they did when saved.
+  function completeInputs(inputs) {
+    return DcfConversions.completeForm(inputs, { exitMultiple: example.inputs.exitMultiple });
+  }
 
   // What's loaded into the boxes: the built-in example ("example"), one of your
   // saved scenarios ("saved", with its name), or neither ("none", which happens
@@ -583,15 +703,12 @@
     return a.toLowerCase() === b.toLowerCase(); // the store ignores capitals, so we do too
   }
 
+  // Compares two sets of boxes by writing each out as one line of text. Both are
+  // completed first, so the boxes always come in the same order.
   function sameContents(a, b) {
     return (
       a.currency === b.currency &&
-      SINGLE_BOXES.every(function (key) {
-        return a.inputs[key] === b.inputs[key];
-      }) &&
-      a.inputs.revenueGrowthRates.every(function (text, i) {
-        return text === b.inputs.revenueGrowthRates[i];
-      })
+      JSON.stringify(completeInputs(a.inputs)) === JSON.stringify(completeInputs(b.inputs))
     );
   }
 
@@ -607,15 +724,23 @@
     );
   }
 
-  // Puts a scenario's text back into the boxes, exactly as it was typed.
+  // Puts a scenario's text back into the boxes, exactly as it was typed, and
+  // sets the tick box and method choice.
   function fillForm(contents) {
+    const inputs = completeInputs(contents.inputs);
     const fields = form.elements;
-    SINGLE_BOXES.forEach(function (key) {
-      fields[key].value = contents.inputs[key];
+    TEXT_BOXES.forEach(function (key) {
+      fields[key].value = inputs[key];
     });
-    contents.inputs.revenueGrowthRates.forEach(function (text, i) {
+    inputs.revenueGrowthRates.forEach(function (text, i) {
       fields["growth" + (i + 1)].value = text;
     });
+    inputs.fcfMargins.forEach(function (text, i) {
+      fields["margin" + (i + 1)].value = text;
+    });
+    fields.midYear.checked = inputs.midYear;
+    fields.terminalMethod.value = inputs.terminalMethod;
+    showMethodBox();
     currencySelect.value = contents.currency;
     updateCurrencyLabels();
   }
@@ -705,8 +830,18 @@
     // Saved scenarios are always valid, so the dashes are only a safety net
     // for saved data that was edited by hand.
     const dash = "–";
+    const exit = result.ok && result.terminalMethod === EXIT_MULTIPLE;
+    const midYear = result.ok && result.midYear;
     const discountRate = result.ok ? percent(inputs.discountRate) : dash;
-    const terminalGrowth = result.ok ? percent(inputs.terminalGrowthRate) : dash;
+    let terminal = dash;       // in its column: "2.0% growth" or "14.5× exit"
+    let terminalInline = dash; // under the name on a phone: "growth 2.0%" or "exit 14.5×"
+    if (exit) {
+      terminal = multiple(inputs.exitMultiple) + " exit";
+      terminalInline = "exit " + multiple(inputs.exitMultiple);
+    } else if (result.ok) {
+      terminal = percent(inputs.terminalGrowthRate) + " growth";
+      terminalInline = "growth " + percent(inputs.terminalGrowthRate);
+    }
 
     // The name is a button, so it can be clicked or reached with the keyboard.
     const name = document.createElement("button");
@@ -724,22 +859,37 @@
     const rates = document.createElement("span");
     rates.className = "comparison-rates-inline";
     // Each rate stays in one piece, so a line can only break between the two.
-    const waccPart = document.createElement("span");
-    waccPart.textContent = "WACC " + discountRate;
-    const growthPart = document.createElement("span");
-    growthPart.textContent = "growth " + terminalGrowth;
-    rates.append(waccPart, " · ", growthPart);
+    // Each piece stays on one line, but the line can break between pieces.
+    const pieces = ["WACC " + discountRate];
+    if (midYear) {
+      pieces.push("mid-year");
+    }
+    pieces.push(terminalInline);
+    pieces.forEach(function (text, i) {
+      const piece = document.createElement("span");
+      piece.textContent = text;
+      rates.append(i === 0 ? "" : " · ", piece);
+    });
 
     const header = document.createElement("th");
     header.scope = "row";
     header.append(name, rates);
 
+    // The discount rate, with "mid-year" under it when that's used.
+    const discountCell = comparisonCell(discountRate, "comparison-rate");
+    if (midYear) {
+      const detail = document.createElement("span");
+      detail.className = "comparison-detail";
+      detail.textContent = "mid-year";
+      discountCell.append(detail);
+    }
+
     const row = document.createElement("tr");
     row.classList.toggle("is-current", isCurrent);
     row.append(
       header,
-      comparisonCell(discountRate, "comparison-rate"),
-      comparisonCell(terminalGrowth, "comparison-rate"),
+      discountCell,
+      comparisonCell(terminal, "comparison-rate"),
       comparisonCell(result.ok ? formatAmount(result.enterpriseValue, scenario.currency, 0) : dash),
       comparisonCell(result.ok ? formatAmount(result.equityValue, scenario.currency, 0) : dash),
       comparisonCell(result.ok ? DcfConversions.formatPerShare(result.valuePerShare, scenario.currency) : dash)
@@ -1071,15 +1221,20 @@
       return;
     }
     const inputs = shown.inputs;
+    const result = shown.result;
     const today = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
     setText("print-heading", (scenarioLabel() || "Unsaved inputs") + " · printed " + today);
 
+    const terminal = result.terminalMethod === EXIT_MULTIPLE
+      ? ["Terminal value", "Exit multiple: " + multiple(inputs.exitMultiple) + " year-5 free cash flow"]
+      : ["Terminal value", "Growing perpetuity: " + percent(inputs.terminalGrowthRate) + " growth"];
     const lines = [
       ["Current revenue", formatAmount(inputs.currentRevenue, symbol(), 1) + "m"],
       ["Revenue growth, years 1–5", inputs.revenueGrowthRates.map(percent).join("  ·  ")],
-      ["Free cash flow margin", percent(inputs.fcfMargin)],
+      ["Free cash flow margin, years 1–5", result.fcfMargins.map(percent).join("  ·  ")],
       ["Discount rate (WACC)", percent(inputs.discountRate)],
-      ["Terminal growth rate", percent(inputs.terminalGrowthRate)],
+      ["Cash flow timing", result.midYear ? "Mid-year" : "End of year"],
+      terminal,
       ["Net debt", formatAmount(inputs.netDebt, symbol(), 1) + "m"],
       ["Shares outstanding", millions(inputs.sharesOutstanding)],
     ];
@@ -1155,6 +1310,12 @@
     }
     clearScenarioMessage();
     updateScenarioControls();
+  });
+
+  // Choosing a terminal value method swaps which of its two boxes is shown.
+  // (Like typing, it also makes the results out of date: see "input" above.)
+  form.elements.terminalMethod.forEach(function (button) {
+    button.addEventListener("change", showMethodBox);
   });
 
   // Currency changes the symbol only, so redraw what's on screen with the new one.

@@ -72,16 +72,16 @@ open index.html   # open the tool in the default browser
 Done: stages 1 (engine), 2 (page and visuals), 3 (sensitivity table),
 4 (scenarios), 5 (Excel export, print layout, scenario backups),
 6a (yearly margins, mid-year discounting and an exit-multiple terminal value,
-in the engine, conversions, scenarios and Excel export, with tests).
+in the engine, conversions, scenarios and Excel export, with tests),
+6b (the same on the page: margin row, mid-year tick box, terminal value method
+choice, and the tables, notes, comparison and print layout that follow them).
 
 Stage 6 rule: every new input is optional, and leaving it out gives exactly the
 old result. That keeps the original tests, saved scenarios and backup files
 (still version 1) working unchanged. The exit multiple is a multiple of year-5
-free cash flow.
+free cash flow. The page opens scenarios saved before stage 6 through
+`DcfConversions.completeForm`.
 
 Next stages:
-- 6b: connect stage 6a to the page (margin row, mid-year tick box, terminal
-  value method choice, and every table, note and print layout that follows them).
-  Use `DcfConversions.completeForm` to open scenarios saved before stage 6.
 - 7: live formulas in the Excel export.
 - 8: publish on GitHub Pages.

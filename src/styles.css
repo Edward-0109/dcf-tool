@@ -56,6 +56,7 @@
   --page-max-width: 1200px;       /* widest the page grows */
   --inputs-width: 340px;          /* inputs column on desktop */
   --unit-box-width: 44px;         /* the "$m" / "%" box inside an input */
+  --choice-size: 16px;            /* the mid-year tick box and the terminal value method buttons */
   --stale-opacity: 0.4;           /* how faded results look once out of date */
   --disabled-opacity: 0.45;       /* how faded a switched-off button looks */
   --comparison-name-min-width: 80px; /* narrowest the scenario name column gets before the comparison table scrolls */
@@ -222,6 +223,10 @@ fieldset {
   font-weight: var(--font-weight-bold);
 }
 
+.group-title .legend-unit {
+  font-weight: var(--font-weight-normal);
+}
+
 input,
 select {
   font: inherit;
@@ -243,7 +248,7 @@ select {
 }
 
 select:focus,
-.growth-cell input:focus,
+.year-cell input:focus,
 .input-wrap:focus-within {
   outline: 0;
   border-color: var(--color-accent);
@@ -280,24 +285,84 @@ select:focus,
   border-left: var(--line-thin) solid var(--color-border);
 }
 
-.growth-grid {
+.year-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: var(--space-2);
 }
 
-.growth-cell label {
+.year-cell label {
   text-align: center;
   font-size: var(--font-size-xs);
   color: var(--color-text-faint);
 }
 
-.growth-cell input {
+.year-cell input {
   width: 100%;
   padding: var(--space-2) var(--space-1);
   text-align: right;
   border: var(--line-thin) solid var(--color-border-strong);
   border-radius: var(--radius-control);
+}
+
+/* The tick box and the round method buttons, in the accent colour. */
+input[type="checkbox"],
+input[type="radio"] {
+  flex: none;
+  width: var(--choice-size);
+  height: var(--choice-size);
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+
+/* Mid-year discounting: the tick box beside its label, with the hint lined up under the label. */
+.check-field {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--space-2);
+}
+
+.check-field label {
+  margin: 0;
+  font-size: var(--font-size-md);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.check-field .hint {
+  grid-column: 2;
+}
+
+/* Terminal value method: two side-by-side choices; the chosen one is outlined in the accent. */
+.method-choice {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.method-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--font-size-md);
+  line-height: 1.25;
+  color: var(--color-text);
+  background: var(--color-panel);
+  border: var(--line-thin) solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.method-option:has(input:checked) {
+  border-color: var(--color-accent);
+  background: var(--color-accent-wash);
+}
+
+.method-option:has(input:focus-visible) {
+  box-shadow: 0 0 0 var(--focus-ring-width) var(--color-focus-ring);
 }
 
 .actions {
@@ -714,6 +779,12 @@ select:focus,
   padding-right: var(--sensitivity-mark-width);
 }
 
+/* Exit multiples never get a †, so no room is kept for one. (This also lets
+   the wider "12.5×" headings fit on the smallest phones.) */
+.sensitivity-table.is-exit-multiple {
+  --sensitivity-mark-width: 0px;
+}
+
 /* The base case: your inputs, in the centre. Its row and column labels are bold too. */
 .sensitivity-table th.is-base {
   font-weight: var(--font-weight-bold);
@@ -792,6 +863,21 @@ select:focus,
 
 .comparison-table tr.is-current .link-button {
   font-weight: var(--font-weight-bold);
+}
+
+/* "mid-year" under a scenario's discount rate. */
+.comparison-detail {
+  display: block;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+/* A year's margin under its free cash flow. Only shown on the smallest phones,
+   where the margin column is hidden. */
+.margin-inline {
+  display: none;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
 }
 
 /* The two rates under the name. Only shown on a phone, where their columns are hidden. */
@@ -1072,6 +1158,15 @@ select:focus,
 
   .sensitivity-table {
     --sensitivity-mark-width: var(--sensitivity-mark-width-small);
+  }
+
+  /* Six columns don't fit, so each margin moves under its free cash flow. */
+  .forecast-table .margin-column {
+    display: none;
+  }
+
+  .margin-inline {
+    display: block;
   }
 
   .label-long {

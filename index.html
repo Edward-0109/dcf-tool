@@ -93,7 +93,7 @@
         </div>
 
         <div class="group">
-          <h3 class="group-title">Revenue and growth</h3>
+          <h3 class="group-title">Forecast</h3>
 
           <div class="field">
             <label for="current-revenue">Current revenue</label>
@@ -105,41 +105,59 @@
 
           <fieldset class="field">
             <legend>Revenue growth <span class="legend-unit">% per year</span></legend>
-            <div class="growth-grid">
-              <div class="growth-cell">
+            <div class="year-grid">
+              <div class="year-cell">
                 <label for="growth-1">Year 1</label>
                 <input id="growth-1" name="growth1" type="text" inputmode="decimal" spellcheck="false" value="8.0">
               </div>
-              <div class="growth-cell">
+              <div class="year-cell">
                 <label for="growth-2">Year 2</label>
                 <input id="growth-2" name="growth2" type="text" inputmode="decimal" spellcheck="false" value="7.0">
               </div>
-              <div class="growth-cell">
+              <div class="year-cell">
                 <label for="growth-3">Year 3</label>
                 <input id="growth-3" name="growth3" type="text" inputmode="decimal" spellcheck="false" value="6.0">
               </div>
-              <div class="growth-cell">
+              <div class="year-cell">
                 <label for="growth-4">Year 4</label>
                 <input id="growth-4" name="growth4" type="text" inputmode="decimal" spellcheck="false" value="5.0">
               </div>
-              <div class="growth-cell">
+              <div class="year-cell">
                 <label for="growth-5">Year 5</label>
                 <input id="growth-5" name="growth5" type="text" inputmode="decimal" spellcheck="false" value="4.0">
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset class="field">
+            <legend>Free cash flow margin <span class="legend-unit">% of revenue</span></legend>
+            <div class="year-grid">
+              <div class="year-cell">
+                <label for="margin-1">Year 1</label>
+                <input id="margin-1" name="margin1" type="text" inputmode="decimal" spellcheck="false" value="12.0">
+              </div>
+              <div class="year-cell">
+                <label for="margin-2">Year 2</label>
+                <input id="margin-2" name="margin2" type="text" inputmode="decimal" spellcheck="false" value="12.0">
+              </div>
+              <div class="year-cell">
+                <label for="margin-3">Year 3</label>
+                <input id="margin-3" name="margin3" type="text" inputmode="decimal" spellcheck="false" value="12.0">
+              </div>
+              <div class="year-cell">
+                <label for="margin-4">Year 4</label>
+                <input id="margin-4" name="margin4" type="text" inputmode="decimal" spellcheck="false" value="12.0">
+              </div>
+              <div class="year-cell">
+                <label for="margin-5">Year 5</label>
+                <input id="margin-5" name="margin5" type="text" inputmode="decimal" spellcheck="false" value="12.0">
               </div>
             </div>
           </fieldset>
         </div>
 
         <div class="group">
-          <h3 class="group-title">Margins and rates</h3>
-
-          <div class="field">
-            <label for="fcf-margin">Free cash flow margin</label>
-            <div class="input-wrap">
-              <input id="fcf-margin" name="fcfMargin" type="text" inputmode="decimal" spellcheck="false" value="12.0">
-              <span class="unit">%</span>
-            </div>
-          </div>
+          <h3 class="group-title">Discounting</h3>
 
           <div class="field">
             <label for="discount-rate">Discount rate (WACC)</label>
@@ -149,12 +167,47 @@
             </div>
           </div>
 
-          <div class="field">
+          <div class="field check-field">
+            <input id="mid-year" name="midYear" type="checkbox" aria-describedby="mid-year-hint">
+            <label for="mid-year">Mid-year discounting</label>
+            <p class="hint" id="mid-year-hint">Treats each year's cash as arriving halfway through the year, as it does for most businesses, rather than all on its last day.</p>
+          </div>
+        </div>
+
+        <div class="group">
+          <h3 class="group-title">Terminal value <span class="legend-unit">everything after year 5</span></h3>
+
+          <fieldset class="field">
+            <legend>Method</legend>
+            <div class="method-choice">
+              <label class="method-option" for="method-growth">
+                <input id="method-growth" type="radio" name="terminalMethod" value="growth" checked>
+                Growing perpetuity
+              </label>
+              <label class="method-option" for="method-exit-multiple">
+                <input id="method-exit-multiple" type="radio" name="terminalMethod" value="exitMultiple">
+                Exit multiple
+              </label>
+            </div>
+          </fieldset>
+
+          <!-- Only the box the chosen method uses is shown. app.js switches them. -->
+          <div class="field" id="terminal-growth-field">
             <label for="terminal-growth">Terminal growth rate</label>
             <div class="input-wrap">
-              <input id="terminal-growth" name="terminalGrowthRate" type="text" inputmode="decimal" spellcheck="false" value="2.0">
+              <input id="terminal-growth" name="terminalGrowthRate" type="text" inputmode="decimal" spellcheck="false" value="2.0" aria-describedby="terminal-growth-hint">
               <span class="unit">%</span>
             </div>
+            <p class="hint" id="terminal-growth-hint">Year-5 free cash flow keeps growing at this rate forever.</p>
+          </div>
+
+          <div class="field" id="exit-multiple-field" hidden>
+            <label for="exit-multiple">Exit multiple</label>
+            <div class="input-wrap">
+              <input id="exit-multiple" name="exitMultiple" type="text" inputmode="decimal" spellcheck="false" value="14.5" aria-describedby="exit-multiple-hint">
+              <span class="unit">×</span>
+            </div>
+            <p class="hint" id="exit-multiple-hint">The business is sold at the end of year 5 for this many times its year-5 free cash flow.</p>
           </div>
         </div>
 
@@ -230,17 +283,20 @@
                 <tr>
                   <th scope="col">Year</th>
                   <th scope="col">Revenue</th>
-                  <th scope="col">Free cash flow</th>
+                  <th scope="col" class="margin-column">Margin</th>
+                  <th scope="col">Free cash flow<span class="margin-inline"> and margin</span></th>
                   <th scope="col">Discount factor</th>
                   <th scope="col">Present value</th>
                 </tr>
               </thead>
+              <!-- On the smallest phones the margin column is hidden and each margin
+                   is shown under its free cash flow instead (see styles.css). -->
               <tbody id="forecast-rows">
-                <tr><th scope="row">1</th><td></td><td></td><td></td><td></td></tr>
-                <tr><th scope="row">2</th><td></td><td></td><td></td><td></td></tr>
-                <tr><th scope="row">3</th><td></td><td></td><td></td><td></td></tr>
-                <tr><th scope="row">4</th><td></td><td></td><td></td><td></td></tr>
-                <tr><th scope="row">5</th><td></td><td></td><td></td><td></td></tr>
+                <tr><th scope="row">1</th><td></td><td class="margin-column"></td><td></td><td></td><td></td></tr>
+                <tr><th scope="row">2</th><td></td><td class="margin-column"></td><td></td><td></td><td></td></tr>
+                <tr><th scope="row">3</th><td></td><td class="margin-column"></td><td></td><td></td><td></td></tr>
+                <tr><th scope="row">4</th><td></td><td class="margin-column"></td><td></td><td></td><td></td></tr>
+                <tr><th scope="row">5</th><td></td><td class="margin-column"></td><td></td><td></td><td></td></tr>
               </tbody>
             </table>
           </div>
@@ -255,8 +311,13 @@
                 <td id="value-pv-forecast"></td>
               </tr>
               <tr class="memo">
-                <th scope="row">Terminal value at end of year 5</th>
+                <th scope="row" id="value-terminal-label">Terminal value at end of year 5</th>
                 <td id="value-terminal"></td>
+              </tr>
+              <!-- The other terminal value method's equivalent, as a cross-check. -->
+              <tr class="memo">
+                <th scope="row" id="value-implied-label">Implied exit multiple</th>
+                <td id="value-implied"></td>
               </tr>
               <tr>
                 <th scope="row">Present value of terminal value</th>
@@ -294,9 +355,10 @@
               <thead>
                 <tr>
                   <th scope="col" rowspan="2" class="sensitivity-corner"><span class="label-long">Discount rate</span><span class="label-short">WACC</span></th>
-                  <th scope="colgroup" colspan="5" class="sensitivity-axis">Terminal growth rate</th>
+                  <th scope="colgroup" colspan="5" class="sensitivity-axis" id="sensitivity-axis-label">Terminal growth rate</th>
                 </tr>
-                <tr class="sensitivity-rates" id="sensitivity-growth-rates">
+                <!-- Terminal growth rates, or exit multiples when that method is chosen. -->
+                <tr class="sensitivity-rates" id="sensitivity-column-values">
                   <th scope="col"></th><th scope="col"></th><th scope="col"></th><th scope="col"></th><th scope="col"></th>
                 </tr>
               </thead>
@@ -312,8 +374,8 @@
           <!-- "1 point" matches UNRELIABLE_GAP in src/dcf-engine.js: change both together. -->
           <ul class="table-notes">
             <li><span class="key-base" aria-hidden="true"></span>Highlighted: the base case, using your inputs.</li>
-            <li>† Discount rate less than 1 point above terminal growth: the value swings wildly, so treat it with caution.</li>
-            <li>– Can't be calculated: terminal growth is at or above the discount rate.</li>
+            <li id="sensitivity-note-unreliable">† Discount rate less than 1 point above terminal growth: the value swings wildly, so treat it with caution.</li>
+            <li id="sensitivity-note-invalid">– Can't be calculated: terminal growth is at or above the discount rate.</li>
           </ul>
         </section>
 
@@ -328,7 +390,7 @@
                   <tr>
                     <th scope="col">Scenario</th>
                     <th scope="col" class="comparison-rate">Discount rate</th>
-                    <th scope="col" class="comparison-rate">Terminal growth</th>
+                    <th scope="col" class="comparison-rate">Terminal value</th>
                     <th scope="col">Enterprise value</th>
                     <th scope="col">Equity value</th>
                     <th scope="col">Value per&nbsp;share</th>
@@ -375,8 +437,11 @@
           </p>
         </section>
 
+        <!-- app.js rewrites the first three notes to match the timing and method used. -->
         <ul class="notes">
-          <li>Cash flows are discounted from the end of each year. Terminal value uses the growing-perpetuity method on year 5 free cash flow.</li>
+          <li id="note-timing">Cash flows are discounted from the end of each year.</li>
+          <li id="note-terminal">Terminal value uses the growing-perpetuity method on year 5 free cash flow.</li>
+          <li id="note-implied">Implied exit multiple: the exit multiple that would give the same value, as a cross-check.</li>
           <li>Calculations use full precision. Displayed figures are rounded, so totals may not add due to rounding. Negative values are shown in brackets.</li>
         </ul>
       </div>
