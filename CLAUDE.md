@@ -1,7 +1,8 @@
 # DCF valuation tool
 
 A discounted cash flow (DCF) valuation web page, built in stages as a learning
-project. The owner is a beginner learning how projects are structured.
+project. It's public, as part of the owner's portfolio, and live at
+https://edward-0109.github.io/dcf-tool/.
 
 ## How to work on this project
 
@@ -45,6 +46,7 @@ project. The owner is a beginner learning how projects are structured.
 | `src/exports.js` | The Excel workbook, and scenario backup and restore |
 | `src/app.js` | Connects everything to the page; no maths |
 | `tests/*.test.js` | Node tests for every file above except `app.js` |
+| `README.md` | What visitors to the repository see first: keep it up to date |
 
 ## Commands
 
@@ -63,9 +65,15 @@ open index.html   # open the tool in the default browser
 
 ## Git and GitHub
 
-- Private repository: `github.com/Edward-0109/dcf-tool`, branch `main`.
+- Public repository: `github.com/Edward-0109/dcf-tool`, branch `main`.
 - Pushing uses a token saved in the macOS keychain. Push with
   `GIT_TERMINAL_PROMPT=0 git push`, and never ask for or handle the token.
+- **Every push to `main` goes live.** GitHub Pages serves the `main` branch's
+  root folder, and updates the site a minute or two after each push. So only
+  push work that has passed its tests and browser checks, then check the live
+  site too.
+- Repository settings (visibility, Pages) are the owner's to change on github.com.
+- `.claude/` (local preview settings) is kept out of git by `.git/info/exclude`.
 
 ## Where things stand
 
@@ -75,7 +83,8 @@ Done: stages 1 (engine), 2 (page and visuals), 3 (sensitivity table),
 in the engine, conversions, scenarios and Excel export, with tests),
 6b (the same on the page: margin row, mid-year tick box, terminal value method
 choice, and the tables, notes, comparison and print layout that follow them),
-7 (live formulas in the Excel export).
+7 (live formulas in the Excel export),
+8 (published on GitHub Pages, with a README and a not-investment-advice footer).
 
 Stage 7 decisions: on the DCF sheet every worked-out figure is a formula that
 stores the engine's answer too (for previews), and Excel recalculates on
@@ -91,5 +100,6 @@ old result. That keeps the original tests, saved scenarios and backup files
 free cash flow. The page opens scenarios saved before stage 6 through
 `DcfConversions.completeForm`.
 
-Next stage:
-- 8: publish on GitHub Pages.
+Possible next steps: more valuation models, each in its own public repository
+with its own site, and later a portfolio page at `edward-0109.github.io` that
+links to them all.

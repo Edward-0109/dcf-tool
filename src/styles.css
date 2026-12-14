@@ -142,6 +142,20 @@ body {
   align-items: start;
 }
 
+/* ---------- Page footer ---------- */
+
+.page-footer {
+  max-width: var(--page-max-width);
+  margin: 0 auto;
+  padding: 0 var(--space-6) var(--space-6);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.page-footer p {
+  margin: 0;
+}
+
 .panel {
   min-width: 0;
   background: var(--color-panel);
@@ -1076,6 +1090,10 @@ input[type="radio"] {
   .page-header-inner {
     padding: var(--space-4);
   }
+
+  .page-footer {
+    padding: 0 var(--space-4) var(--space-4);
+  }
 }
 
 @media (max-width: 560px) {
@@ -1201,6 +1219,12 @@ input[type="radio"] {
     display: block;
     max-width: none;
     padding: 0;
+  }
+
+  /* The not-investment-advice line stays on paper, under the results. */
+  .page-footer {
+    max-width: none;
+    padding: var(--space-4) 0 0;
   }
 
   .print-only {
