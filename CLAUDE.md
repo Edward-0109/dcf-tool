@@ -74,7 +74,16 @@ Done: stages 1 (engine), 2 (page and visuals), 3 (sensitivity table),
 6a (yearly margins, mid-year discounting and an exit-multiple terminal value,
 in the engine, conversions, scenarios and Excel export, with tests),
 6b (the same on the page: margin row, mid-year tick box, terminal value method
-choice, and the tables, notes, comparison and print layout that follow them).
+choice, and the tables, notes, comparison and print layout that follow them),
+7 (live formulas in the Excel export).
+
+Stage 7 decisions: on the DCF sheet every worked-out figure is a formula that
+stores the engine's answer too (for previews), and Excel recalculates on
+opening. Formulas are built only from cell positions, never from typed text.
+Cash flow timing and terminal value method stay fixed for each download; the
+sensitivity grid is live (with conditional formatting for its greys); the
+Scenarios sheet keeps fixed numbers. `tests/excel-formulas.test.js` has a small
+formula calculator that checks every formula against the engine.
 
 Stage 6 rule: every new input is optional, and leaving it out gives exactly the
 old result. That keeps the original tests, saved scenarios and backup files
@@ -82,6 +91,5 @@ old result. That keeps the original tests, saved scenarios and backup files
 free cash flow. The page opens scenarios saved before stage 6 through
 `DcfConversions.completeForm`.
 
-Next stages:
-- 7: live formulas in the Excel export.
+Next stage:
 - 8: publish on GitHub Pages.

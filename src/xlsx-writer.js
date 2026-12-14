@@ -12,13 +12,28 @@
 //     columns: [{ minWidth: 10 }, ...],   optional, per column
 //     freezeRows: 3,                      optional: rows kept in view when scrolling
 //     landscape: true,                    optional: print sideways, fitted to one page wide
+//     conditionalFormats: [...],          optional: see below
 //   }
-// and each cell: { value, style, spill }
-//   value: a number or text (leave it out for a cell that only has a style)
-//   style: { bold, italic, size, color, fill, numFmt, align, indent, borderTop, borderBottom }
-//          colours are hex like "1D4F91"; borders are "thin" or "double"
-//   spill: true for long text that may run into the empty cells on its right
-//          (it doesn't widen its column)
+// and each cell: { value, formula, style, spill }
+//   value:   a number or text (leave it out for a cell that only has a style)
+//   formula: optional Excel formula, without the leading "=", such as "B5*(1+C4)".
+//            `value` is then the formula's answer, shown by anything that
+//            doesn't recalculate (previews); Excel works it out again on opening.
+//            Only code writes formulas: typed text always goes in `value`, and
+//            is stored as text even if it starts with "=".
+//   style:   { bold, italic, size, color, fill, numFmt, align, indent, borderTop, borderBottom }
+//            colours are hex like "1D4F91"; borders are "thin" or "double"
+//   spill:   true for long text that may run into the empty cells on its right
+//            (it doesn't widen its column)
+//
+// Conditional formatting changes how cells look depending on their values, and
+// keeps doing so as the spreadsheet recalculates. Each entry:
+//   { range: "B40:F44", rules: [{ formula, style, stopIfTrue }, ...] }
+//   formula: true/false for the range's top-left cell, such as "ISTEXT(B40)";
+//            Excel shifts it for every other cell, as when a formula is copied
+//   style:   { bold, italic, color }: true or false for bold and italic, so a
+//            rule can also turn them off
+//   rules are tried in order; stopIfTrue skips the later rules for that cell
 //
 // Works in two places without changes: require() in Node, a <script> tag in a page.
 
@@ -69,6 +84,7 @@
     const borders = ["<border><left/><right/><top/><bottom/><diagonal/></border>"];
     const xfs = ["<xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/>"];
     const known = new Map();                    // style already seen -> its number
+    const dxfs = [];                            // looks used by conditional formatting
 
     function indexOf(list, xml) {
       let index = list.indexOf(xml);
@@ -137,6 +153,16 @@
       return xfs.length - 1;
     }
 
+    // The number of a conditional formatting look, adding it if it's new.
+    // Only what's given changes: bold and italic can be turned on or off.
+    function conditionalId(style) {
+      const font =
+        (style.bold === undefined ? "" : "<b val=\"" + (style.bold ? 1 : 0) + "\"/>") +
+        (style.italic === undefined ? "" : "<i val=\"" + (style.italic ? 1 : 0) + "\"/>") +
+        (style.color ? "<color rgb=\"FF" + style.color + "\"/>" : "");
+      return indexOf(dxfs, "<dxf><font>" + font + "</font></dxf>");
+    }
+
     function xml() {
       const formats = numFmts.length === 0 ? "" :
         "<numFmts count=\"" + numFmts.length + "\">" + numFmts.map(function (f) {
@@ -151,10 +177,11 @@
         "<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs>" +
         "<cellXfs count=\"" + xfs.length + "\">" + xfs.join("") + "</cellXfs>" +
         "<cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles>" +
+        (dxfs.length === 0 ? "" : "<dxfs count=\"" + dxfs.length + "\">" + dxfs.join("") + "</dxfs>") +
         "</styleSheet>";
     }
 
-    return { id: id, xml: xml };
+    return { id: id, conditionalId: conditionalId, xml: xml };
   }
 
   // ---------- Sheets ----------
@@ -195,6 +222,9 @@
   function cellXml(cell, reference, styles) {
     const styleId = styles.id(cell.style);
     const s = styleId ? " s=\"" + styleId + "\"" : "";
+    if (cell.formula !== undefined) {
+      return formulaXml(cell, reference, s);
+    }
     if (cell.value === undefined || cell.value === null) {
       return "<c r=\"" + reference + "\"" + s + "/>";
     }
@@ -206,6 +236,31 @@
     // Text is stored as text, never as a formula, even if it starts with "=".
     return "<c r=\"" + reference + "\"" + s + " t=\"inlineStr\"><is><t xml:space=\"preserve\">" +
       xmlText(cell.value) + "</t></is></c>";
+  }
+
+  // A formula, with its answer: t="str" marks an answer that is text.
+  function formulaXml(cell, reference, s) {
+    const formula = "<f>" + xmlText(cell.formula) + "</f>";
+    if (typeof cell.value === "number" && Number.isFinite(cell.value)) {
+      return "<c r=\"" + reference + "\"" + s + ">" + formula + "<v>" + numberText(cell.value) + "</v></c>";
+    }
+    if (typeof cell.value === "string") {
+      return "<c r=\"" + reference + "\"" + s + " t=\"str\">" + formula + "<v>" + xmlText(cell.value) + "</v></c>";
+    }
+    return "<c r=\"" + reference + "\"" + s + ">" + formula + "</c>"; // no answer stored
+  }
+
+  // Each rule needs a different priority across the sheet: 1 is tried first.
+  function conditionalFormattingXml(sheet, styles) {
+    let priority = 0;
+    return (sheet.conditionalFormats || []).map(function (format) {
+      return "<conditionalFormatting sqref=\"" + format.range + "\">" + format.rules.map(function (rule) {
+        priority += 1;
+        return "<cfRule type=\"expression\" dxfId=\"" + styles.conditionalId(rule.style) +
+          "\" priority=\"" + priority + "\"" + (rule.stopIfTrue ? " stopIfTrue=\"1\"" : "") + ">" +
+          "<formula>" + xmlText(rule.formula) + "</formula></cfRule>";
+      }).join("") + "</conditionalFormatting>";
+    }).join("");
   }
 
   function sheetXml(sheet, styles) {
@@ -233,6 +288,7 @@
       "<sheetFormatPr defaultRowHeight=\"15\"/>" +
       (cols ? "<cols>" + cols + "</cols>" : "") +
       "<sheetData>" + rows + "</sheetData>" +
+      conditionalFormattingXml(sheet, styles) +
       "<pageMargins left=\"0.5\" right=\"0.5\" top=\"0.75\" bottom=\"0.75\" header=\"0.3\" footer=\"0.3\"/>" +
       (sheet.landscape ? "<pageSetup orientation=\"landscape\" fitToWidth=\"1\" fitToHeight=\"0\"/>" : "") +
       "</worksheet>";
@@ -370,7 +426,8 @@
           workbook.sheets.map(function (sheet, i) {
             return "<sheet name=\"" + xmlText(sheet.name) + "\" sheetId=\"" + (i + 1) + "\" r:id=\"rId" + (i + 1) + "\"/>";
           }).join("") +
-          "</sheets></workbook>",
+          // Excel works every formula out again when it opens the file.
+          "</sheets><calcPr fullCalcOnLoad=\"1\"/></workbook>",
       },
       {
         name: "xl/_rels/workbook.xml.rels",

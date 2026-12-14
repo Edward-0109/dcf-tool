@@ -100,13 +100,23 @@ function readSheet(files, number) {
   const styles = readStyles(files["xl/styles.xml"]);
   const xml = files[`xl/worksheets/sheet${number}.xml`];
   const cells = {};
-  for (const m of xml.matchAll(/<c r="([A-Z]+\d+)"(?: s="(\d+)")?(?: t="inlineStr")?(?:\/>|>(.*?)<\/c>)/g)) {
-    const inner = m[3] || "";
+  // Stage 7: a cell may also hold a formula, with its answer stored in <v>;
+  // t="str" marks an answer that is text.
+  for (const m of xml.matchAll(/<c r="([A-Z]+\d+)"(?: s="(\d+)")?(?: t="(inlineStr|str)")?(?:\/>|>(.*?)<\/c>)/g)) {
+    const inner = m[4] || "";
     const textMatch = inner.match(/<t[^>]*>(.*?)<\/t>/);
     const numberMatch = inner.match(/<v>(.*?)<\/v>/);
+    const formulaMatch = inner.match(/<f>(.*?)<\/f>/);
+    let value;
+    if (textMatch) {
+      value = unescapeXml(textMatch[1]);
+    } else if (numberMatch) {
+      value = m[3] === "str" ? unescapeXml(numberMatch[1]) : Number(numberMatch[1]);
+    }
     cells[m[1]] = {
-      value: textMatch ? unescapeXml(textMatch[1]) : numberMatch ? Number(numberMatch[1]) : undefined,
-      raw: numberMatch ? numberMatch[1] : null,
+      value,
+      raw: numberMatch && m[3] !== "str" ? numberMatch[1] : null,
+      formula: formulaMatch ? unescapeXml(formulaMatch[1]) : null,
       style: styles[Number(m[2] || 0)],
     };
   }
